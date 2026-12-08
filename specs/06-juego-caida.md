@@ -1,6 +1,6 @@
 # SPEC 06 — Juego CAÍDA (segundo juego real)
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 04, SPEC 05
 > **Date:** 2026-12-08
 > **Objective:** Convertir el juego simulado `CAÍDA` en un juego real portando `references/started-games/03-tetris/` a un motor TypeScript en canvas, con HUD de plataforma y leaderboard en Supabase, generalizando antes el contrato de juegos jugables.

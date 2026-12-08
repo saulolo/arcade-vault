@@ -1,6 +1,6 @@
 # SPEC 08 — Juego SERPENTINA (cuarto juego real)
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 04, SPEC 05, SPEC 06
 > **Date:** 2026-12-08
 > **Objective:** Convertir el juego simulado `SERPENTINA` en un Snake real con un motor TypeScript propio en canvas neón, frutas pixel art, HUD de plataforma y leaderboard en Supabase.
