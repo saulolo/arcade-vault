@@ -2,23 +2,19 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Game } from "@/lib/games";
-import type { MeteoroStats } from "@/lib/meteoro/engine";
 import { useSession } from "@/lib/session";
-import { PLAYABLE, type PlayableGameHandle } from "@/components/games/registry";
+import {
+  PLAYABLE,
+  type PlayableGameHandle,
+  type PlayableStats,
+} from "@/components/games/registry";
+import { submitScore } from "@/lib/leaderboard/client";
 const SCORES_KEY = "av_scores";
+const NAME_MAX = 16;
+type SaveState = "idle" | "saving" | "error" | "saved";
 const LIVES = 3;
 const POINTS_PER_LEVEL = 2500;
-const INITIAL_STATS: MeteoroStats = {
-  score: 0,
-  lives: LIVES,
-  level: 1,
-  tripleShot: 0,
-};
-const CONTROLS: { keys: string[]; action: string }[] = [
-  { keys: ["←", "→"], action: "Rotar la nave" },
-  { keys: ["↑"], action: "Propulsar" },
-  { keys: ["ESPACIO"], action: "Disparar" },
-];
+const NO_STATS: PlayableStats = { score: 0 };
 function saveScore(entry: { game: string; score: number; name: string }) {
   try {
     const all = JSON.parse(localStorage.getItem(SCORES_KEY) || "[]");
@@ -48,23 +44,28 @@ function blurActive() {
 }
 export default function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
-  const Playable = PLAYABLE[game.id];
-  const isReal = Playable !== undefined;
+  const entry = PLAYABLE[game.id];
+  const Playable = entry?.component;
+  const isReal = entry !== undefined;
+  const initialStats = entry?.initialStats ?? NO_STATS;
   const [score, setScore] = useState(0);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [typedName, setTypedName] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const saveAttempt = useRef(0);
   // Solo juego real
   const gameRef = useRef<PlayableGameHandle>(null);
   const [started, setStarted] = useState(false);
-  const [stats, setStats] = useState<MeteoroStats>(INITIAL_STATS);
+  const [stats, setStats] = useState<PlayableStats>(initialStats);
   const [finalScore, setFinalScore] = useState(0);
   const coarse = useCoarsePointer();
   const name = typedName ?? user?.name ?? "INVITADO";
   const shownScore = isReal ? stats.score : score;
   const level = isReal ? stats.level : 1 + Math.floor(score / POINTS_PER_LEVEL);
   const lives = isReal ? stats.lives : LIVES;
+  const maxLives = isReal ? (entry.maxLives ?? lives ?? 0) : LIVES;
+  const extras = isReal ? (stats.extras ?? []) : [];
   const modalScore = isReal ? finalScore : score;
   // Simulación (juegos sin motor real)
   useEffect(() => {
@@ -79,17 +80,19 @@ export default function GamePlayer({ game }: { game: Game }) {
   // se destruye al ocultarse y vuelve en reposo: reiniciamos a la pantalla de inicio.
   useEffect(() => {
     if (!isReal) return;
+    const attempts = saveAttempt; // contador, no un nodo del DOM
     return () => {
       setStarted(false);
       setPaused(false);
       setOver(false);
-      setSaved(false);
-      setStats(INITIAL_STATS);
+      setSaveState("idle");
+      attempts.current++; // invalida un guardado en curso
+      setStats(initialStats);
     };
-  }, [isReal]);
+  }, [isReal, initialStats]);
   const startReal = () => {
     blurActive();
-    setStats(INITIAL_STATS);
+    setStats(initialStats);
     setPaused(false);
     setStarted(true);
     gameRef.current?.start();
@@ -125,8 +128,28 @@ export default function GamePlayer({ game }: { game: Game }) {
     setScore(0);
     setPaused(false);
     setOver(false);
-    setSaved(false);
+    setSaveState("idle");
+    saveAttempt.current++;
     if (isReal) startReal();
+  };
+  // Jugables: Supabase (sin pasar por av_scores). Simulados: av_scores como antes.
+  const save = async () => {
+    if (!isReal) {
+      saveScore({ game: game.id, score: modalScore, name });
+      setSaveState("saved");
+      return;
+    }
+    if (saveState === "saving") return;
+    setSaveState("saving");
+    const attempt = ++saveAttempt.current;
+    const { ok } = await submitScore({
+      gameId: game.id,
+      name,
+      score: modalScore,
+    });
+    // Si se reinició la partida mientras guardaba, el resultado ya no aplica.
+    if (attempt !== saveAttempt.current) return;
+    setSaveState(ok ? "saved" : "error");
   };
   const playing = !isReal || (started && !over);
   return (
@@ -143,23 +166,27 @@ export default function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{shownScore.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v" aria-label={`${lives} de ${LIVES} vidas`}>
-              {"♥ ".repeat(lives)}
-              <span className="lost">{"♡ ".repeat(LIVES - lives)}</span>
-            </div>
-          </div>
-          <div className="hud-stat level">
-            <div className="l">Nivel</div>
-            <div className="v">{String(level).padStart(2, "0")}</div>
-          </div>
-          {isReal && stats.tripleShot > 0 && (
-            <div className="hud-stat power" aria-live="polite">
-              <div className="l">Núcleo</div>
-              <div className="v">3x · {stats.tripleShot.toFixed(1)}s</div>
+          {lives !== undefined && (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v" aria-label={`${lives} de ${maxLives} vidas`}>
+                {"♥ ".repeat(lives)}
+                <span className="lost">{"♡ ".repeat(maxLives - lives)}</span>
+              </div>
             </div>
           )}
+          {level !== undefined && (
+            <div className="hud-stat level">
+              <div className="l">Nivel</div>
+              <div className="v">{String(level).padStart(2, "0")}</div>
+            </div>
+          )}
+          {extras.map((x) => (
+            <div className="hud-stat power" aria-live="polite" key={x.key}>
+              <div className="l">{x.label}</div>
+              <div className="v">{x.value}</div>
+            </div>
+          ))}
         </div>
         <div className="hud-actions">
           <button
@@ -213,7 +240,7 @@ export default function GamePlayer({ game }: { game: Game }) {
                   <span className="pixel start-cta">PULSA ESPACIO</span>
                   <span className="start-sub">o haz clic en la pantalla</span>
                   <span className="controls">
-                    {CONTROLS.map((c) => (
+                    {entry.controls.map((c) => (
                       <span className="control-row" key={c.action}>
                         <span className="control-keys">
                           {c.keys.map((k) => (
@@ -266,25 +293,38 @@ export default function GamePlayer({ game }: { game: Game }) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{modalScore.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) =>
-                    setTypedName(e.target.value.toUpperCase().slice(0, 10))
-                  }
-                  placeholder="TUS INICIALES"
-                />
-                <button
-                  className="btn yellow"
-                  onClick={() => {
-                    saveScore({ game: game.id, score: modalScore, name });
-                    setSaved(true);
-                  }}
-                >
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
+            {saveState !== "saved" ? (
+              <>
+                <div className="input-row">
+                  <input
+                    value={name}
+                    maxLength={NAME_MAX}
+                    disabled={saveState === "saving"}
+                    onChange={(e) =>
+                      setTypedName(
+                        e.target.value.toUpperCase().slice(0, NAME_MAX),
+                      )
+                    }
+                    placeholder="TUS INICIALES"
+                  />
+                  <button
+                    className="btn yellow"
+                    disabled={saveState === "saving"}
+                    onClick={save}
+                  >
+                    {saveState === "saving"
+                      ? "GUARDANDO…"
+                      : saveState === "error"
+                        ? "REINTENTAR"
+                        : "GUARDAR PUNTUACIÓN"}
+                  </button>
+                </div>
+                {saveState === "error" && (
+                  <div className="save-error" role="alert">
+                    ▸ SIN SEÑAL · NO SE PUDO GUARDAR
+                  </div>
+                )}
+              </>
             ) : (
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
             )}

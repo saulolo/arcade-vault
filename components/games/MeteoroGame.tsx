@@ -1,7 +1,20 @@
 "use client";
 import { useEffect, useImperativeHandle, useRef } from "react";
-import { createMeteoroEngine, type MeteoroEngine } from "@/lib/meteoro/engine";
-import type { PlayableGameProps } from "./registry";
+import {
+  createMeteoroEngine,
+  type MeteoroEngine,
+  type MeteoroStats,
+} from "@/lib/meteoro/engine";
+import type { PlayableGameProps, PlayableStats } from "./registry";
+
+function toPlayableStats({
+  tripleShot,
+  ...stats
+}: MeteoroStats): PlayableStats {
+  if (tripleShot <= 0) return stats;
+  const value = `3x · ${tripleShot.toFixed(1)}s`;
+  return { ...stats, extras: [{ key: "nucleo", label: "Núcleo", value }] };
+}
 export default function MeteoroGame({
   paused,
   onStats,
@@ -21,7 +34,7 @@ export default function MeteoroGame({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const engine = createMeteoroEngine(canvas, {
-      onStats: (s) => callbacksRef.current.onStats(s),
+      onStats: (s) => callbacksRef.current.onStats(toPlayableStats(s)),
       onGameOver: (score) => callbacksRef.current.onGameOver(score),
     });
     engineRef.current = engine;
