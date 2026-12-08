@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { GAMES, getGame } from "@/lib/games";
 import { seededScores } from "@/lib/scores";
 import { isPlayable } from "@/components/games/registry";
+import {
+  LeaderboardLoading,
+  LeaderboardRows,
+  RealBest,
+  RealLeaderboard,
+} from "@/components/GameLeaderboard";
 export function generateStaticParams() {
   return GAMES.map((g) => ({ id: g.id }));
 }
@@ -12,15 +19,16 @@ export default async function GameDetailPage({
   const { id } = await params;
   const game = getGame(id);
   if (!game) notFound();
+  const playable = isPlayable(game.id);
+  // Jugables: "Mejor global" y la tabla leen el top real dentro de <Suspense>
+  // (una sola consulta gracias a cache()). Simulados: filas fijas como antes.
   const scores = seededScores(id.length * 17 + 3, 10);
   return (
     <div className="av-detail fade-in">
       <div>
         <div className="detail-cover">
           <div className={"cover-bg " + game.cover}></div>
-          {isPlayable(game.id) && (
-            <div className="badge-playable lg">JUGABLE</div>
-          )}
+          {playable && <div className="badge-playable lg">JUGABLE</div>}
         </div>
         <div style={{ marginTop: 20 }} className="detail-info">
           <div className="detail-tags">
@@ -45,7 +53,13 @@ export default async function GameDetailPage({
                   textShadow: "0 0 6px rgba(255,0,110,0.5)",
                 }}
               >
-                {game.best.toLocaleString("es-ES")}
+                {playable ? (
+                  <Suspense fallback="…">
+                    <RealBest gameId={game.id} />
+                  </Suspense>
+                ) : (
+                  game.best.toLocaleString("es-ES")
+                )}
               </div>
             </div>
             <div>
@@ -74,30 +88,13 @@ export default async function GameDetailPage({
       <aside>
         <div className="leaderboard">
           <h3>MEJORES PUNTUACIONES</h3>
-          {scores.map((r, i) => (
-            <div
-              key={r.name}
-              className={
-                "lb-row" +
-                (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "")
-              }
-            >
-              <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
-              <div className="pl">
-                {r.name}
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: "var(--ink-faint)",
-                    letterSpacing: "0.1em",
-                  }}
-                >
-                  {r.date}
-                </div>
-              </div>
-              <div className="sc">{r.score.toLocaleString("es-ES")}</div>
-            </div>
-          ))}
+          {playable ? (
+            <Suspense fallback={<LeaderboardLoading />}>
+              <RealLeaderboard gameId={game.id} />
+            </Suspense>
+          ) : (
+            <LeaderboardRows rows={scores} />
+          )}
         </div>
       </aside>
     </div>
