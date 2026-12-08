@@ -2,6 +2,7 @@ import type { ComponentType, Ref } from "react";
 import BloqueBusterGame from "./BloqueBusterGame";
 import CaidaGame from "./CaidaGame";
 import MeteoroGame from "./MeteoroGame";
+import SerpentinaGame from "./SerpentinaGame";
 
 // Control imperativo que GamePlayer usa sobre el juego real.
 export type PlayableGameHandle = {
@@ -62,6 +63,18 @@ export const PLAYABLE: Record<string, PlayableEntry> = {
     controls: [{ keys: ["←", "→", "RATÓN"], action: "Mover la paleta" }],
     initialStats: { score: 0, lives: 3, level: 1 },
     maxLives: 3,
+  },
+  serpentina: {
+    component: SerpentinaGame,
+    controls: [
+      { keys: ["←", "↑", "→", "↓"], action: "Girar" },
+      { keys: ["W", "A", "S", "D"], action: "Girar (alternativa)" },
+    ],
+    initialStats: {
+      score: 0,
+      level: 1,
+      extras: [{ key: "frutas", label: "Frutas", value: "0" }],
+    },
   },
 };
 
