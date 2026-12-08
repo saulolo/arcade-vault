@@ -1,4 +1,5 @@
 import type { ComponentType, Ref } from "react";
+import BloqueBusterGame from "./BloqueBusterGame";
 import CaidaGame from "./CaidaGame";
 import MeteoroGame from "./MeteoroGame";
 
@@ -55,6 +56,12 @@ export const PLAYABLE: Record<string, PlayableEntry> = {
       level: 1,
       extras: [{ key: "lineas", label: "Líneas", value: "0" }],
     },
+  },
+  "bloque-buster": {
+    component: BloqueBusterGame,
+    controls: [{ keys: ["←", "→", "RATÓN"], action: "Mover la paleta" }],
+    initialStats: { score: 0, lives: 3, level: 1 },
+    maxLives: 3,
   },
 };
 
