@@ -2,26 +2,19 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Game } from "@/lib/games";
-import type { MeteoroStats } from "@/lib/meteoro/engine";
 import { useSession } from "@/lib/session";
-import { PLAYABLE, type PlayableGameHandle } from "@/components/games/registry";
+import {
+  PLAYABLE,
+  type PlayableGameHandle,
+  type PlayableStats,
+} from "@/components/games/registry";
 import { submitScore } from "@/lib/leaderboard/client";
 const SCORES_KEY = "av_scores";
 const NAME_MAX = 16;
 type SaveState = "idle" | "saving" | "error" | "saved";
 const LIVES = 3;
 const POINTS_PER_LEVEL = 2500;
-const INITIAL_STATS: MeteoroStats = {
-  score: 0,
-  lives: LIVES,
-  level: 1,
-  tripleShot: 0,
-};
-const CONTROLS: { keys: string[]; action: string }[] = [
-  { keys: ["←", "→"], action: "Rotar la nave" },
-  { keys: ["↑"], action: "Propulsar" },
-  { keys: ["ESPACIO"], action: "Disparar" },
-];
+const NO_STATS: PlayableStats = { score: 0 };
 function saveScore(entry: { game: string; score: number; name: string }) {
   try {
     const all = JSON.parse(localStorage.getItem(SCORES_KEY) || "[]");
@@ -51,8 +44,10 @@ function blurActive() {
 }
 export default function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
-  const Playable = PLAYABLE[game.id];
-  const isReal = Playable !== undefined;
+  const entry = PLAYABLE[game.id];
+  const Playable = entry?.component;
+  const isReal = entry !== undefined;
+  const initialStats = entry?.initialStats ?? NO_STATS;
   const [score, setScore] = useState(0);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
@@ -62,13 +57,15 @@ export default function GamePlayer({ game }: { game: Game }) {
   // Solo juego real
   const gameRef = useRef<PlayableGameHandle>(null);
   const [started, setStarted] = useState(false);
-  const [stats, setStats] = useState<MeteoroStats>(INITIAL_STATS);
+  const [stats, setStats] = useState<PlayableStats>(initialStats);
   const [finalScore, setFinalScore] = useState(0);
   const coarse = useCoarsePointer();
   const name = typedName ?? user?.name ?? "INVITADO";
   const shownScore = isReal ? stats.score : score;
   const level = isReal ? stats.level : 1 + Math.floor(score / POINTS_PER_LEVEL);
   const lives = isReal ? stats.lives : LIVES;
+  const maxLives = isReal ? (entry.maxLives ?? lives ?? 0) : LIVES;
+  const extras = isReal ? (stats.extras ?? []) : [];
   const modalScore = isReal ? finalScore : score;
   // Simulación (juegos sin motor real)
   useEffect(() => {
@@ -90,12 +87,12 @@ export default function GamePlayer({ game }: { game: Game }) {
       setOver(false);
       setSaveState("idle");
       attempts.current++; // invalida un guardado en curso
-      setStats(INITIAL_STATS);
+      setStats(initialStats);
     };
-  }, [isReal]);
+  }, [isReal, initialStats]);
   const startReal = () => {
     blurActive();
-    setStats(INITIAL_STATS);
+    setStats(initialStats);
     setPaused(false);
     setStarted(true);
     gameRef.current?.start();
@@ -169,23 +166,27 @@ export default function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{shownScore.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v" aria-label={`${lives} de ${LIVES} vidas`}>
-              {"♥ ".repeat(lives)}
-              <span className="lost">{"♡ ".repeat(LIVES - lives)}</span>
-            </div>
-          </div>
-          <div className="hud-stat level">
-            <div className="l">Nivel</div>
-            <div className="v">{String(level).padStart(2, "0")}</div>
-          </div>
-          {isReal && stats.tripleShot > 0 && (
-            <div className="hud-stat power" aria-live="polite">
-              <div className="l">Núcleo</div>
-              <div className="v">3x · {stats.tripleShot.toFixed(1)}s</div>
+          {lives !== undefined && (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v" aria-label={`${lives} de ${maxLives} vidas`}>
+                {"♥ ".repeat(lives)}
+                <span className="lost">{"♡ ".repeat(maxLives - lives)}</span>
+              </div>
             </div>
           )}
+          {level !== undefined && (
+            <div className="hud-stat level">
+              <div className="l">Nivel</div>
+              <div className="v">{String(level).padStart(2, "0")}</div>
+            </div>
+          )}
+          {extras.map((x) => (
+            <div className="hud-stat power" aria-live="polite" key={x.key}>
+              <div className="l">{x.label}</div>
+              <div className="v">{x.value}</div>
+            </div>
+          ))}
         </div>
         <div className="hud-actions">
           <button
@@ -239,7 +240,7 @@ export default function GamePlayer({ game }: { game: Game }) {
                   <span className="pixel start-cta">PULSA ESPACIO</span>
                   <span className="start-sub">o haz clic en la pantalla</span>
                   <span className="controls">
-                    {CONTROLS.map((c) => (
+                    {entry.controls.map((c) => (
                       <span className="control-row" key={c.action}>
                         <span className="control-keys">
                           {c.keys.map((k) => (

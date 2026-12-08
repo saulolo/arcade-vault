@@ -1,6 +1,6 @@
 # SPEC 05 — Leaderboard real en Supabase (tablas `games` y `scores`)
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 03, SPEC 04
 > **Date:** 2026-11-27
 > **Objective:** Crear las tablas `games` y `scores` en Supabase para que las partidas de los juegos jugables (hoy METEORO) se guarden ahí y `/salon` y `/juegos/[id]` muestren un leaderboard real, global y por juego.
