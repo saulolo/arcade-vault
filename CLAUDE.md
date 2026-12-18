@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault: online game platform where players compete for points. Prototype with mostly simulated data; METEORO, CAÍDA, BLOQUE BUSTER and SERPENTINA are the real playable games (their scores and leaderboard live in Supabase), the rest of the catalog uses the simulated player. Follows spec-driven design (`/spec`, `/spec-impl`); specs live in `specs/` (SPEC 01 visual mockup, SPEC 02 home page, SPEC 03 Supabase setup, SPEC 04 METEORO, first real game, SPEC 05 real leaderboard in Supabase, SPEC 06 CAÍDA, second real game, SPEC 07 BLOQUE BUSTER, third real game, SPEC 08 SERPENTINA, fourth real game), skills from `Klerith/fernando-skills` (`npx skills@latest add Klerith/fernando-skills`).
+Arcade Vault: online game platform where players compete for points. Prototype with mostly simulated data; METEORO, CAÍDA, BLOQUE BUSTER and SERPENTINA are the real playable games (their scores and leaderboard live in Supabase), the rest of the catalog uses the simulated player. Follows spec-driven design (`/spec`, `/spec-impl`); specs live in `specs/` (SPEC 01 visual mockup, SPEC 02 home page, SPEC 03 Supabase setup, SPEC 04 METEORO, first real game, SPEC 05 real leaderboard in Supabase, SPEC 06 CAÍDA, second real game, SPEC 07 BLOQUE BUSTER, third real game, SPEC 08 SERPENTINA, fourth real game; all `Implementado`), skills from `Klerith/fernando-skills` (`npx skills@latest add Klerith/fernando-skills`, pinned in `skills-lock.json`) plus the project skill `/nuevo-juego` (see Skills).
 
 ## Routes and structure
 
@@ -18,6 +18,7 @@ Arcade Vault: online game platform where players compete for points. Prototype w
 - Generic contract: `PlayableStats` (`score`, optional `lives`/`level`, preformatted `extras`) and `PlayableEntry` (`component`, `controls`, `initialStats`, `maxLives?`). Each component maps its engine stats to `PlayableStats`; `GamePlayer` knows no game-specific stats or controls.
 - `GamePlayer`: ids in `PLAYABLE` get the real game (React HUD fed by `onStats`, hearts/level only when defined, one stat per extra, controls from the registry, "PULSA ESPACIO" start screen, "REQUIERE TECLADO" on `(pointer: coarse)`, PAUSA/FIN/JUGAR DE NUEVO drive the engine, GUARDAR calls `submitScore` → Supabase with GUARDANDO… / REINTENTAR / toast states, never `av_scores`); other ids keep the simulated `setInterval` player and save to `av_scores`. Initials input `maxLength={16}`. `GameCard` and `/juegos/[id]` show the `JUGABLE` badge for registry ids.
 - Adding a real game: engine in `lib/<id>/engine.ts` with the same callback/handle shape → Client Component in `components/games/` implementing `PlayableGameProps` (mapping engine stats to `PlayableStats`) → add its `PlayableEntry` to `PLAYABLE`; `GamePlayer` needs no changes. No `playable` field in `Game`; the registry is the single source of truth.
+- `references/implemented-games.md`: inventory of the implemented real games (spec, engine, component, source, HUD, controls, Supabase stats). Read it before implementing a new game; update it when one is added.
 - `lib/supabase/`: `env.ts` (`getSupabaseEnv()`, lanza si faltan variables), `client.ts` (browser, solo Client Components), `server.ts` (async, `await cookies()`; solo Server Components y route handlers). Ambos tipados con `Database`.
 - Tablas (SPEC 05): `games` (`id` slug, `title`; sembrada con los 9 ids de `GAMES`) y `scores` (`game_id` → `games.id`, `name` 1–16 chars, `score` 0–10.000.000, `created_at`; una fila por partida, anónima). RLS: select público en ambas, insert público solo en `scores`, sin update/delete. El proyecto no concede privilegios por defecto a tablas nuevas: cada tabla necesita sus `GRANT` a `anon`/`authenticated` además de las policies (si no, la Data API da 401). Un juego nuevo fuera de la semilla necesita su fila en `games` (migración).
 - `lib/leaderboard/`: `server.ts` (`getGameTop(id)` envuelto en `cache()`, `getGlobalTop(ids)`; top 10 `score desc, created_at asc`, fecha `dd/mm/aaaa` formateada en servidor; nunca lanza, devuelve `{ ok: false }`) y `client.ts` (`submitScore`, nunca lanza). Solo los ids de `PLAYABLE` leen/escriben en Supabase.
@@ -25,8 +26,7 @@ Arcade Vault: online game platform where players compete for points. Prototype w
 - `types/database.ts`: generado vía MCP `generate_typescript_types`; no se edita a mano, se regenera tras cada migración.
 - `supabase/migrations/<YYYYMMDDHHMMSS>_<slug>.sql`: migraciones versionadas, aplicadas al remoto con MCP `apply_migration` (sin CLI ni Docker).
 - `GET /api/health` (`app/api/health/route.ts`): `200 {"supabase":"ok"}` o `503 {"supabase":"error","reason":"missing_env"|"unreachable"}`. Nunca devuelve URL ni key.
-- Styles are plain CSS ported from `references/templates/` into `app/globals.css` (not Tailwind utilities). `references/**` is the prototype reference, excluded from ESLint.
-- Login redirects to `/`; "volver" links go to `/biblioteca`. Landing numbers use `toLocaleString("es-ES")` (Server Component only, no hydration warning).
+- Styles are plain CSS ported from `references/templates/` into `app/globals.css` (not Tailwind utilities). `references/**` is the prototype reference, excluded from ESLint and Prettier: `templates/` (screen mockups), `started-games/` (`02-asteroids` → METEORO, `03-tetris` → CAÍDA, `04-arkanoid` → BLOQUE BUSTER; sources to port), `source-assets/` (`snake-assets`, origin of the SERPENTINA fruits).- Login redirects to `/`; "volver" links go to `/biblioteca`. Landing numbers use `toLocaleString("es-ES")` (Server Component only, no hydration warning).
 
 ## Stack and gotchas
 
@@ -38,10 +38,16 @@ Arcade Vault: online game platform where players compete for points. Prototype w
 - Con `cacheComponents: true` no usar `export const dynamic` en route handlers; `/api/health` es dinámico por `cookies()` y `fetch` con `cache: "no-store"`.
 - `AGENTS.md` is auto re-written by `next dev`; commit it rather than removing it.
 - Next keeps a left route's client state alive (`<Activity>`): effects are cleaned up on leave and re-run on return, but `useState` survives. Components that own imperative resources (canvas engines) must reset their React state in the effect cleanup (see `GamePlayer`).
-- The format hook (Prettier) rewrites the whole file on every edit; expect large formatting-only diffs on files that were not formatted before.
+- Format/lint hook: `.claude/settings.json` runs `.claude/hooks/format-lint.mjs` after every `Write|Edit|MultiEdit` on project files (skips `node_modules`, `.next`, `references`, `out`, `build`). For code (`js/ts/jsx/tsx/css/scss/json`) it first **deletes all blank lines**, then runs `prettier --write` (`.prettierrc.json`: double quotes, semicolons); for scripts also `eslint --fix`, and exits 2 (feedback to Claude) if ESLint still reports problems. Markdown keeps blank lines. Expect large formatting-only diffs on files that were not formatted before.
+- Scripts: `dev`, `build`, `start`, `lint` (`eslint`), `format` (`prettier --write .`).
+- Supabase MCP: `.mcp.json` points to `mcp.supabase.com` scoped to project `fdgofioxluntopwullcf`; use it for `apply_migration`, `list_tables`, `execute_sql`, `generate_typescript_types`, `get_advisors`.
 - `npm run build` may stop once with `SecurityFatalError` (Next.js upgrade nudge); retrying the same command continues the build.
 - `next dev` sometimes serves a stale `globals.css` after an edit; if a new class has no styles, make another real content change to the file (touching mtime is not enough) or restart the dev server.
 
 ## Skills
 
 Usa siempre /frontend-design para diseñar la interfaz de usuario
+
+- `/spec <feature>` (`.claude/skills/spec/`): interviews and writes `specs/NN-<slug>.md` from `template.md`, status `Borrador`. Only the user invokes it.
+- `/spec-impl <NN-spec-name>` (`.claude/skills/spec-impl/`): requires an approved spec, creates/switches to branch `spec-NN-<slug>` and implements step by step, pausing to review diffs. Only the user invokes it.
+- `/nuevo-juego <started-games folder | idea>` (`.claude/skills/nuevo-juego/`, project skill): writes only the spec (`specs/NN-juego-<id>.md`, `Borrador`) for a new real game following SPEC 04/05/06 (engine + `PLAYABLE` + HUD + Supabase leaderboard, seed-row migration if the id is not seeded); implement it afterwards with `/spec-impl`. Support files: `contrato-generico.md`, `integracion.md`.
