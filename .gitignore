@@ -52,3 +52,6 @@ next-env.d.ts
 __MACOSX/
 .DS_Store
 ._*
+
+# claude subagent local memory
+.claude/agent-memory-local/

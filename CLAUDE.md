@@ -51,3 +51,10 @@ Usa siempre /frontend-design para diseñar la interfaz de usuario
 - `/spec <feature>` (`.claude/skills/spec/`): interviews and writes `specs/NN-<slug>.md` from `template.md`, status `Borrador`. Only the user invokes it.
 - `/spec-impl <NN-spec-name>` (`.claude/skills/spec-impl/`): requires an approved spec, creates/switches to branch `spec-NN-<slug>` and implements step by step, pausing to review diffs. Only the user invokes it.
 - `/nuevo-juego <started-games folder | idea>` (`.claude/skills/nuevo-juego/`, project skill): writes only the spec (`specs/NN-juego-<id>.md`, `Borrador`) for a new real game following SPEC 04/05/06 (engine + `PLAYABLE` + HUD + Supabase leaderboard, seed-row migration if the id is not seeded); implement it afterwards with `/spec-impl`. Support files: `contrato-generico.md`, `integracion.md`.
+
+## Agents
+
+- `game-planner` (`.claude/agents/game-planner.md`, project subagent, `model: inherit`): decides which real game fits next. Reads `references/implemented-games.md`, `lib/games.ts`, `PLAYABLE`, `specs/` and `references/`, scores 5–8 candidates (gap, engine contract, leaderboard, effort, reuse of seeded ids, replayability, risk) and returns 1 recommendation + 2 alternatives with a ready `/nuevo-juego <idea>` command. Only proposes: no specs or code. Writes only to its memory and `references/game-suggestions-todo.md`.
+- Memory (`memory: local`): `.claude/agent-memory-local/game-planner/MEMORY.md` (machine-local, not shared) keeps every suggestion with status `sugerido` → `aceptado` → `con spec` → `implementado` | `descartado` (+ reason) and the user's decisions; never re-suggests discarded ones.
+- `references/game-suggestions-todo.md`: visible TO-DO mirror of that memory, rewritten each round (Pendientes / Aceptados / Descartados). Mark `[x]` to accept or strike `~~…~~` to discard; the agent syncs it into memory on its next run.
+- Flow: `game-planner` → pick a candidate → `/nuevo-juego` (spec) → `/spec-impl`.
