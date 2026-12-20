@@ -1204,6 +1204,70 @@
     background: var(--green);
     box-shadow: 0 0 6px var(--green);
   }
+  /* selector de tema (skin) de los juegos reales, entre el HUD y el CRT */
+  .skin-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: -6px 0 18px;
+    font-family: var(--pixel);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+  }
+  .skin-picker .skin-label {
+    color: var(--ink-dim);
+    margin-right: 4px;
+  }
+  .skin-opt {
+    --swatch: var(--green);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    font: inherit;
+    letter-spacing: inherit;
+    color: var(--ink-dim);
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .skin-opt[data-skin="neon"] {
+    --swatch: #ff2bd6;
+  }
+  .skin-opt[data-skin="retro"] {
+    --swatch: #ffb000;
+  }
+  .skin-opt::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: var(--swatch);
+    opacity: 0.5;
+  }
+  .skin-opt:hover {
+    color: var(--ink);
+    border-color: var(--ink-dim);
+  }
+  .skin-opt:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+  .skin-opt[aria-pressed="true"] {
+    color: var(--ink);
+    border-color: var(--swatch);
+  }
+  .skin-opt[aria-pressed="true"]::before {
+    opacity: 1;
+    box-shadow: 0 0 8px var(--swatch);
+  }
+  .skin-opt[data-skin="retro"][aria-pressed="true"]::before {
+    box-shadow: none;
+  }
   /* fake in-screen game */
   .game-arena {
     position: absolute;

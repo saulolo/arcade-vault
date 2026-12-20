@@ -4,6 +4,17 @@ Juegos reales y jugables de la plataforma: tienen motor propio en canvas, entrad
 
 Datos de Supabase consultados el 18/12/2026.
 
+## Skins
+
+Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `neon` y `retro`, legibles sobre fondo oscuro (ratio ≥ 3:1 en elementos jugables). Sistema en `lib/skins.ts` (`SkinId`, `SKINS`, `DEFAULT_SKIN`, `useSkin()`, elección global en `localStorage` `av_skin`). El juego con skins marca `skins: true` en su `PlayableEntry`, recibe `skin` en `PlayableGameProps` y su motor expone `setSkin(skin)`; `GamePlayer` muestra el selector «TEMA» (barra entre el HUD y el CRT) solo en esos juegos.
+
+| Juego         | Skins                       | Paletas                    |
+| ------------- | --------------------------- | -------------------------- |
+| METEORO       | `clasico`, `neon`, `retro`  | `lib/meteoro/skins.ts`     |
+| CAÍDA         | pendiente                   | —                          |
+| BLOQUE BUSTER | `clasico`, `neon`, `retro`  | `lib/bloque-buster/skins.ts` |
+| SERPENTINA    | `clasico`, `neon`, `retro`  | `lib/serpentina/skins.ts`  |
+
 ## Resumen
 
 | #   | Juego         | id              | Categoría | Spec    | Partidas guardadas | Mejor puntuación |
@@ -24,6 +35,7 @@ Datos de Supabase consultados el 18/12/2026.
   - `←` `→`: rotar la nave
   - `↑`: propulsar
   - `ESPACIO`: disparar
+- **Skins:** `clasico` (aspecto original), `neon` (negro puro, nave amarillo láser y meteoros violeta como tubos de neón con filamento claro y glow fuerte, disparos y llama rosa, power-up cian), `retro` (monitor vectorial de fósforo verde, sin glow, scanlines cada 3 px; elementos distinguidos por luminosidad y forma: esquinas rectas, disparos cuadrados). Paletas en `lib/meteoro/skins.ts`.
 
 ## 2. CAÍDA
 
@@ -49,6 +61,7 @@ Datos de Supabase consultados el 18/12/2026.
 - **HUD:** puntuación, 3 vidas, nivel
 - **Controles:**
   - `←` `→` / ratón: mover la paleta
+- **Skins:** `clasico` (bloques de cristal con borde neón, paleta cian/magenta), `neon` (negro puro, tubos de borde grueso con filamento blanco y glow fuerte, muro violeta, paleta rosa con puntas cian, bola amarilla), `retro` (fósforo verde plano en 3 tonos; las filas se distinguen por tono + trama: sólido, rayas H/V, hueco, ajedrez, puntos; bola cuadrada). Paletas en `lib/bloque-buster/skins.ts`.
 
 ## 4. SERPENTINA
 
@@ -61,6 +74,7 @@ Datos de Supabase consultados el 18/12/2026.
 - **Controles:**
   - `←` `↑` `→` `↓`: girar
   - `W` `A` `S` `D`: girar (alternativa)
+- **Skins:** `clasico` (tubo verde con glow, frutas del atlas), `neon` (tubo rosa con núcleo blanco y glow fuerte sobre negro; fruta = anillo cian dibujado en canvas), `retro` (fósforo ámbar plano, casillas sueltas, cola en 4 tonos; fruta = silueta 8-bit de bloques). Paletas en `lib/serpentina/skins.ts`.
 - **Aviso:** el atlas de frutas (`public/games/serpentina/fruits.png`) es arte de terceros sin licencia conocida; reemplazar antes de publicar.
 
 ## Catálogo simulado (no implementados)

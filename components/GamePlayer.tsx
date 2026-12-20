@@ -9,6 +9,7 @@ import {
   type PlayableStats,
 } from "@/components/games/registry";
 import { submitScore } from "@/lib/leaderboard/client";
+import { DEFAULT_SKIN, SKINS, useSkin } from "@/lib/skins";
 const SCORES_KEY = "av_scores";
 const NAME_MAX = 16;
 type SaveState = "idle" | "saving" | "error" | "saved";
@@ -60,6 +61,9 @@ export default function GamePlayer({ game }: { game: Game }) {
   const [stats, setStats] = useState<PlayableStats>(initialStats);
   const [finalScore, setFinalScore] = useState(0);
   const coarse = useCoarsePointer();
+  const [chosenSkin, setSkin] = useSkin();
+  const hasSkins = entry?.skins === true;
+  const skin = hasSkins ? chosenSkin : DEFAULT_SKIN;
   const name = typedName ?? user?.name ?? "INVITADO";
   const shownScore = isReal ? stats.score : score;
   const level = isReal ? stats.level : 1 + Math.floor(score / POINTS_PER_LEVEL);
@@ -207,12 +211,34 @@ export default function GamePlayer({ game }: { game: Game }) {
           </Link>
         </div>
       </div>
+      {hasSkins && (
+        <div className="skin-picker" role="group" aria-label="Tema del juego">
+          <span className="skin-label">TEMA</span>
+          {SKINS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="skin-opt"
+              data-skin={s.id}
+              aria-pressed={skin === s.id}
+              onClick={(e) => {
+                // Fuera de foco: Espacio y flechas siguen siendo del juego.
+                e.currentTarget.blur();
+                setSkin(s.id);
+              }}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="crt">
         <div className="crt-screen">
           {isReal ? (
             <Playable
               ref={gameRef}
               paused={paused}
+              skin={skin}
               onStats={setStats}
               onGameOver={onGameOver}
             />

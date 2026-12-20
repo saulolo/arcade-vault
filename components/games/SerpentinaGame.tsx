@@ -15,6 +15,7 @@ function toPlayableStats({ fruits, ...stats }: SerpentinaStats): PlayableStats {
 
 export default function SerpentinaGame({
   paused,
+  skin,
   onStats,
   onGameOver,
   ref,
@@ -50,6 +51,11 @@ export default function SerpentinaGame({
     if (paused) engine.pause();
     else engine.resume();
   }, [paused]);
+
+  // Cambiar de skin solo repinta: el motor no se recrea ni reinicia la partida.
+  useEffect(() => {
+    engineRef.current?.setSkin(skin);
+  }, [skin]);
 
   useImperativeHandle(
     ref,
