@@ -1,4 +1,5 @@
 import type { ComponentType, Ref } from "react";
+import type { SkinId } from "@/lib/skins";
 import BloqueBusterGame from "./BloqueBusterGame";
 import CaidaGame from "./CaidaGame";
 import MeteoroGame from "./MeteoroGame";
@@ -20,6 +21,7 @@ export type PlayableStats = {
 
 export type PlayableGameProps = {
   paused: boolean;
+  skin: SkinId; // los juegos sin skins (entry.skins ausente) lo ignoran
   onStats: (stats: PlayableStats) => void;
   onGameOver: (finalScore: number) => void;
   ref?: Ref<PlayableGameHandle>;
@@ -30,6 +32,9 @@ export type PlayableEntry = {
   controls: { keys: string[]; action: string }[]; // tabla de "PULSA ESPACIO"
   initialStats: PlayableStats; // HUD antes del primer onStats y al reiniciar
   maxLives?: number; // total de corazones
+  // true si el motor implementa setSkin con paletas clasico/neon/retro.
+  // GamePlayer solo muestra el selector de skin en estos juegos.
+  skins?: true;
 };
 
 // id de juego → entrada jugable. Los ids ausentes usan el jugador simulado.
@@ -66,6 +71,7 @@ export const PLAYABLE: Record<string, PlayableEntry> = {
   },
   serpentina: {
     component: SerpentinaGame,
+    skins: true,
     controls: [
       { keys: ["←", "↑", "→", "↓"], action: "Girar" },
       { keys: ["W", "A", "S", "D"], action: "Girar (alternativa)" },

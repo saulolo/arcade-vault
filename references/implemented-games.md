@@ -4,6 +4,17 @@ Juegos reales y jugables de la plataforma: tienen motor propio en canvas, entrad
 
 Datos de Supabase consultados el 18/12/2026.
 
+## Skins
+
+Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `neon` y `retro`, legibles sobre fondo oscuro (ratio ≥ 3:1 en elementos jugables). Sistema en `lib/skins.ts` (`SkinId`, `SKINS`, `DEFAULT_SKIN`, `useSkin()`, elección global en `localStorage` `av_skin`). El juego con skins marca `skins: true` en su `PlayableEntry`, recibe `skin` en `PlayableGameProps` y su motor expone `setSkin(skin)`; `GamePlayer` muestra el selector «TEMA» (barra entre el HUD y el CRT) solo en esos juegos.
+
+| Juego         | Skins                       | Paletas                    |
+| ------------- | --------------------------- | -------------------------- |
+| METEORO       | pendiente                   | —                          |
+| CAÍDA         | pendiente                   | —                          |
+| BLOQUE BUSTER | pendiente                   | —                          |
+| SERPENTINA    | `clasico`, `neon`, `retro`  | `lib/serpentina/skins.ts`  |
+
 ## Resumen
 
 | #   | Juego         | id              | Categoría | Spec    | Partidas guardadas | Mejor puntuación |
@@ -61,6 +72,7 @@ Datos de Supabase consultados el 18/12/2026.
 - **Controles:**
   - `←` `↑` `→` `↓`: girar
   - `W` `A` `S` `D`: girar (alternativa)
+- **Skins:** `clasico` (tubo verde con glow, frutas del atlas), `neon` (tubo rosa con núcleo blanco y glow fuerte sobre negro; fruta = anillo cian dibujado en canvas), `retro` (fósforo ámbar plano, casillas sueltas, cola en 4 tonos; fruta = silueta 8-bit de bloques). Paletas en `lib/serpentina/skins.ts`.
 - **Aviso:** el atlas de frutas (`public/games/serpentina/fruits.png`) es arte de terceros sin licencia conocida; reemplazar antes de publicar.
 
 ## Catálogo simulado (no implementados)

@@ -1,5 +1,7 @@
 // Motor de SERPENTINA (SPEC 08): Snake sobre canvas, sin código de referencia.
 // Sin globals ni DOM más allá del canvas recibido. No dibuja HUD ni overlays.
+import type { SkinId } from "@/lib/skins";
+import { SERPENTINA_SKINS, type Rgb, type SerpentinaPalette } from "./skins";
 import { FRUITS, FRUIT_SHEET, type FruitSprite } from "./sprites";
 export type SerpentinaStats = {
   score: number;
@@ -16,6 +18,7 @@ export type SerpentinaEngine = {
   resume(): void; // reanuda sin acumular el tiempo pausado
   end(): number; // detiene la partida y devuelve la puntuación
   destroy(): void; // cancela RAF y retira listeners; idempotente
+  setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
 const COLS = 20;
 const ROWS = 15;
@@ -29,17 +32,18 @@ const BASE_SPEED = 7; // pasos por segundo (+ nivel)
 const MAX_SPEED = 16;
 const MAX_QUEUE = 2;
 const MAX_DT = 50; // ms
-const BODY_INSET = 4;
-const TAIL_SHADE = 0.35; // intensidad de la punta de la cola (cabeza = 1)
-// Paleta de la plataforma (app/globals.css). --bg y --green en RGB para mezclar.
-const BG_RGB = [10, 10, 15];
-const GREEN_RGB = [0, 255, 136];
-const PALETTE = {
-  bg: "#0a0a0f",
-  grid: "rgba(0, 245, 255, 0.07)",
-  green: "#00ff88",
-  magenta: "#ff006e",
-};
+// Silueta 8-bit de la fruta en skins sin sprite: # = cuerpo, s = rabito.
+const PIXEL_FRUIT = [
+  "....s...",
+  "...s....",
+  ".######.",
+  "########",
+  "##.#####",
+  "#.######",
+  "########",
+  ".######.",
+];
+const PIXEL = 4;
 type Cell = { x: number; y: number };
 type Direction = "up" | "down" | "left" | "right";
 type State = "idle" | "playing" | "gameover" | "ended";
@@ -71,13 +75,21 @@ const initialSnake = (): Cell[] => [
   { x: 8, y: 7 },
   { x: 7, y: 7 },
 ];
-// Verde de la serpiente atenuado hacia el fondo. Color opaco: los tramos que
-// se solapan no acumulan transparencia.
-function shade(intensity: number): string {
-  const [r, g, b] = GREEN_RGB.map((channel, i) =>
-    Math.round(BG_RGB[i] + (channel - BG_RGB[i]) * intensity),
+const css = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
+// Color atenuado hacia el fondo. Opaco: los tramos que se solapan no acumulan
+// transparencia.
+function mix(color: Rgb, bg: Rgb, intensity: number): string {
+  const [r, g, b] = color.map((channel, i) =>
+    Math.round(bg[i] + (channel - bg[i]) * intensity),
   );
   return `rgb(${r}, ${g}, ${b})`;
+}
+// Intensidad del segmento según su posición (0 = cabeza, 1 = punta de la cola);
+// con shadeSteps > 0 se cuantiza en n tonos.
+function intensityAt(palette: SerpentinaPalette, t: number): number {
+  const steps = palette.shadeSteps;
+  const q = steps > 1 ? Math.round(t * (steps - 1)) / (steps - 1) : t;
+  return 1 - (1 - palette.tailShade) * q;
 }
 export function createSerpentinaEngine(
   canvas: HTMLCanvasElement,
@@ -86,6 +98,7 @@ export function createSerpentinaEngine(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D no disponible");
   const ctx: CanvasRenderingContext2D = context;
+  let palette: SerpentinaPalette = SERPENTINA_SKINS.clasico;
   let snake = initialSnake(); // [0] = cabeza
   let direction: Direction = "right";
   let queue: Direction[] = [];
@@ -198,9 +211,16 @@ export function createSerpentinaEngine(
   }
   // ── Dibujo (sin HUD ni overlays: los pinta la plataforma) ──
   function drawBackground() {
-    ctx.fillStyle = PALETTE.bg;
+    ctx.fillStyle = css(palette.bg);
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = PALETTE.grid;
+    if (palette.grid.kind === "dots") {
+      ctx.fillStyle = palette.grid.color;
+      for (let c = 1; c < COLS; c++)
+        for (let r = 1; r < ROWS; r++)
+          ctx.fillRect(c * CELL - 1, r * CELL - 1, 2, 2);
+      return;
+    }
+    ctx.strokeStyle = palette.grid.color;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let c = 1; c < COLS; c++) {
@@ -218,8 +238,17 @@ export function createSerpentinaEngine(
     const { cell, sprite } = fruit;
     const cx = cell.x * CELL + CELL / 2;
     const cy = cell.y * CELL + CELL / 2;
+    const style = palette.fruit;
+    if (style.kind === "ring") {
+      drawRingFruit(cx, cy, style);
+      return;
+    }
+    if (style.kind === "pixel") {
+      drawPixelFruit(cx, cy, style);
+      return;
+    }
     if (!sheet.complete || !sheet.naturalWidth) {
-      ctx.fillStyle = PALETTE.magenta;
+      ctx.fillStyle = style.fallback;
       ctx.beginPath();
       ctx.arc(cx, cy, CELL * 0.3, 0, Math.PI * 2);
       ctx.fill();
@@ -241,28 +270,90 @@ export function createSerpentinaEngine(
       h,
     );
   }
-  // Tubo continuo de luz: cada tramo une un segmento con el anterior.
+  // Neón: anillo con glow y núcleo claro, hecho con formas (sin el atlas).
+  function drawRingFruit(
+    cx: number,
+    cy: number,
+    style: Extract<SerpentinaPalette["fruit"], { kind: "ring" }>,
+  ) {
+    ctx.save();
+    ctx.shadowColor = style.color;
+    ctx.shadowBlur = style.glow;
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, cy + 2, 11, 0, Math.PI * 2);
+    ctx.moveTo(cx, cy - 9);
+    ctx.lineTo(cx + 5, cy - 16);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = style.core;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Retro: silueta de bloques de 4 px, plana.
+  function drawPixelFruit(
+    cx: number,
+    cy: number,
+    style: Extract<SerpentinaPalette["fruit"], { kind: "pixel" }>,
+  ) {
+    const x0 = Math.round(cx - (PIXEL_FRUIT[0].length * PIXEL) / 2);
+    const y0 = Math.round(cy - (PIXEL_FRUIT.length * PIXEL) / 2);
+    PIXEL_FRUIT.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === ".") continue;
+        ctx.fillStyle = row[x] === "s" ? style.stem : style.color;
+        ctx.fillRect(x0 + x * PIXEL, y0 + y * PIXEL, PIXEL, PIXEL);
+      }
+    });
+  }
+  // Rectángulo de un tramo: une el segmento con el anterior (tubo continuo) o
+  // solo su celda (casillas sueltas).
+  function segmentPath(i: number, inset: number, radius: number) {
+    const segment = snake[i];
+    const ahead = palette.joined ? snake[Math.max(0, i - 1)] : segment;
+    const size = CELL - inset * 2;
+    ctx.beginPath();
+    ctx.roundRect(
+      Math.min(segment.x, ahead.x) * CELL + inset,
+      Math.min(segment.y, ahead.y) * CELL + inset,
+      Math.abs(segment.x - ahead.x) * CELL + size,
+      Math.abs(segment.y - ahead.y) * CELL + size,
+      radius,
+    );
+  }
   // Se pinta de la cola a la cabeza para que lo más brillante quede encima.
   function drawSnake() {
-    const size = CELL - BODY_INSET * 2;
+    const last = snake.length - 1;
     ctx.save();
-    ctx.shadowColor = PALETTE.green;
-    ctx.shadowBlur = 12;
-    for (let i = snake.length - 1; i >= 0; i--) {
-      const segment = snake[i];
-      const ahead = snake[Math.max(0, i - 1)];
-      ctx.fillStyle = shade(1 - (1 - TAIL_SHADE) * (i / (snake.length - 1)));
-      ctx.beginPath();
-      ctx.roundRect(
-        Math.min(segment.x, ahead.x) * CELL + BODY_INSET,
-        Math.min(segment.y, ahead.y) * CELL + BODY_INSET,
-        Math.abs(segment.x - ahead.x) * CELL + size,
-        Math.abs(segment.y - ahead.y) * CELL + size,
-        10,
+    ctx.shadowColor = css(palette.snake);
+    ctx.shadowBlur = palette.glow;
+    for (let i = last; i >= 0; i--) {
+      ctx.fillStyle = mix(
+        palette.snake,
+        palette.bg,
+        intensityAt(palette, i / last),
       );
+      segmentPath(i, palette.inset, palette.radius);
       ctx.fill();
     }
     ctx.restore();
+    const core = palette.core;
+    if (core) {
+      const radius = (CELL - core.inset * 2) / 2;
+      for (let i = last; i >= 0; i--) {
+        ctx.fillStyle = mix(
+          core.color,
+          palette.bg,
+          intensityAt(palette, i / last),
+        );
+        segmentPath(i, core.inset, radius);
+        ctx.fill();
+      }
+    }
     drawEyes();
   }
   function drawEyes() {
@@ -270,16 +361,16 @@ export function createSerpentinaEngine(
     const side = { x: -forward.y, y: forward.x };
     const cx = snake[0].x * CELL + CELL / 2;
     const cy = snake[0].y * CELL + CELL / 2;
-    ctx.fillStyle = PALETTE.bg;
+    ctx.fillStyle = palette.eye;
     for (const sign of [-1, 1]) {
+      const ex = cx + forward.x * 6 + side.x * 7 * sign;
+      const ey = cy + forward.y * 6 + side.y * 7 * sign;
+      if (palette.eyeShape === "square") {
+        ctx.fillRect(ex - 4, ey - 4, 8, 8);
+        continue;
+      }
       ctx.beginPath();
-      ctx.arc(
-        cx + forward.x * 6 + side.x * 7 * sign,
-        cy + forward.y * 6 + side.y * 7 * sign,
-        4,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(ex, ey, 4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -355,6 +446,11 @@ export function createSerpentinaEngine(
       sheet.onload = null;
       stopLoop();
       removeListeners();
+    },
+    // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
+    setSkin(skin) {
+      palette = SERPENTINA_SKINS[skin];
+      if (!destroyed) draw();
     },
   };
 }
