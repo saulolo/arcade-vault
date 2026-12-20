@@ -1,5 +1,7 @@
 // Motor de METEORO: port 1:1 de references/started-games/02-asteroids/game.js
-// sin globals, sin HUD/overlay en canvas y con la paleta neón de Arcade Vault.
+// sin globals, sin HUD/overlay en canvas. Colores y efectos por skin en ./skins.
+import type { SkinId } from "@/lib/skins";
+import { METEORO_SKINS, type MeteoroPalette } from "./skins";
 export type MeteoroStats = {
   score: number;
   lives: number; // 0..3
@@ -16,17 +18,11 @@ export type MeteoroEngine = {
   resume(): void;
   end(): number; // detiene la partida y devuelve la puntuación actual
   destroy(): void; // cancela RAF y retira listeners
+  setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
-// ── Lienzo y paleta ──────────────────────────────────────────────────────────
+// ── Lienzo ───────────────────────────────────────────────────────────────────
 const W = 800;
 const H = 600;
-const COLORS = {
-  bg: "#0a0a0f",
-  cyan: "#00f5ff",
-  magenta: "#ff006e",
-  yellow: "#f5ff00",
-  green: "#00ff88",
-} as const;
 // ── Constantes (mismos valores que game.js) ──────────────────────────────────
 const POWERUP_DROP_CHANCE = 0.15;
 const POWERUP_DURATION = 5;
@@ -79,14 +75,19 @@ class Bullet {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, pal: MeteoroPalette) {
+    const { color, glow, size, shape } = pal.bullet;
     ctx.save();
-    ctx.fillStyle = COLORS.yellow;
-    ctx.shadowColor = COLORS.yellow;
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = glow;
+    if (shape === "square") {
+      ctx.fillRect(this.x - size / 2, this.y - size / 2, size, size);
+    } else {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -132,21 +133,28 @@ class Asteroid {
       new Asteroid(this.x, this.y, this.size - 1),
     ];
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, pal: MeteoroPalette) {
+    const { color, glow, width } = pal.asteroid;
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
-    ctx.strokeStyle = COLORS.magenta;
-    ctx.shadowColor = COLORS.magenta;
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = glow;
+    ctx.lineWidth = width;
+    ctx.lineJoin = pal.lineJoin;
     ctx.beginPath();
     ctx.moveTo(this.verts[0][0], this.verts[0][1]);
     for (let i = 1; i < this.verts.length; i++)
       ctx.lineTo(this.verts[i][0], this.verts[i][1]);
     ctx.closePath();
     ctx.stroke();
+    if (pal.core) {
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = pal.core.asteroid;
+      ctx.lineWidth = pal.core.width;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -172,21 +180,22 @@ class PowerUp {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D, now: number) {
+  draw(ctx: CanvasRenderingContext2D, pal: MeteoroPalette, now: number) {
     if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
     const pulse = 0.85 + Math.sin(now / 150) * 0.15;
+    const { color, glow, width } = pal.powerUp;
     ctx.save();
-    ctx.shadowColor = COLORS.green;
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = glow;
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(Math.PI / 4);
-    ctx.strokeStyle = COLORS.green;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     const r = this.radius * pulse;
     ctx.strokeRect(-r, -r, r * 2, r * 2);
     ctx.restore();
-    ctx.fillStyle = COLORS.green;
+    ctx.fillStyle = color;
     ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -249,7 +258,7 @@ class Ship {
     }
     return [new Bullet(ox, oy, this.angle)];
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, pal: MeteoroPalette) {
     if (this.dead) return;
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0)
@@ -257,11 +266,12 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = COLORS.cyan;
-    ctx.shadowColor = COLORS.cyan;
-    ctx.shadowBlur = 12;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
+    const { color, glow, width } = pal.ship;
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = glow;
+    ctx.lineWidth = width;
+    ctx.lineJoin = pal.lineJoin;
     // Silueta: triángulo con muesca trasera
     ctx.beginPath();
     ctx.moveTo(20, 0); // nariz
@@ -270,19 +280,30 @@ class Ship {
     ctx.lineTo(-12, 9); // ala derecha
     ctx.closePath();
     ctx.stroke();
+    if (pal.core) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = pal.core.ship;
+      ctx.lineWidth = pal.core.width;
+      ctx.stroke();
+      ctx.restore();
+    }
     // Llama del propulsor
     if (this.thrusting && Math.random() > 0.35) {
       ctx.beginPath();
       ctx.moveTo(-8, -4);
       ctx.lineTo(-8 - rand(6, 14), 0);
       ctx.lineTo(-8, 4);
-      ctx.strokeStyle = COLORS.yellow;
-      ctx.shadowColor = COLORS.yellow;
+      ctx.strokeStyle = pal.flame;
+      ctx.shadowColor = pal.flame;
       ctx.stroke();
     }
     ctx.restore();
   }
 }
+// Las partículas toman el color de quien explota al dibujarse, así un cambio
+// de skin también las repinta.
+type ParticleSource = "ship" | "asteroid";
 class Particle {
   x: number;
   y: number;
@@ -290,12 +311,12 @@ class Particle {
   vy: number;
   life: number;
   ttl: number;
-  color: string;
+  source: ParticleSource;
   dead = false;
-  constructor(x: number, y: number, color: string) {
+  constructor(x: number, y: number, source: ParticleSource) {
     this.x = x;
     this.y = y;
-    this.color = color;
+    this.source = source;
     const angle = rand(0, Math.PI * 2);
     const speed = rand(30, 130);
     this.vx = Math.cos(angle) * speed;
@@ -309,9 +330,9 @@ class Particle {
     this.ttl -= dt;
     if (this.ttl <= 0) this.dead = true;
   }
-  draw(ctx: CanvasRenderingContext2D) {
+  draw(ctx: CanvasRenderingContext2D, color: string) {
     ctx.globalAlpha = Math.max(0, this.ttl / this.life);
-    ctx.strokeStyle = this.color;
+    ctx.strokeStyle = color;
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
     ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
@@ -329,6 +350,7 @@ export function createMeteoroEngine(
   const maybeCtx = canvas.getContext("2d");
   if (!maybeCtx) throw new Error("Canvas 2D no disponible");
   const ctx: CanvasRenderingContext2D = maybeCtx;
+  let palette: MeteoroPalette = METEORO_SKINS.clasico;
   // Entrada
   const keys: Record<string, boolean> = {};
   const justPressed: Record<string, boolean> = {};
@@ -451,11 +473,16 @@ export function createMeteoroEngine(
     ship.reset();
     spawnAsteroids(3 + level);
   }
-  function explode(x: number, y: number, count: number, color: string) {
-    for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color));
+  function explode(
+    x: number,
+    y: number,
+    count: number,
+    source: ParticleSource,
+  ) {
+    for (let i = 0; i < count; i++) particles.push(new Particle(x, y, source));
   }
   function killShip() {
-    explode(ship.x, ship.y, 14, COLORS.cyan);
+    explode(ship.x, ship.y, 14, "ship");
     ship.dead = true;
     lives--;
     if (lives <= 0) {
@@ -511,7 +538,7 @@ export function createMeteoroEngine(
           b.dead = true;
           a.dead = true;
           score += POINTS[a.size];
-          explode(a.x, a.y, a.size * 5, COLORS.magenta);
+          explode(a.x, a.y, a.size * 5, "asteroid");
           newAsteroids.push(...a.split());
           if (!powerUpSpawned) {
             killsSinceSpawn++;
@@ -540,23 +567,29 @@ export function createMeteoroEngine(
   }
   // ── Dibujo (sin HUD ni overlays: los pinta la plataforma) ──
   function draw(now: number) {
-    ctx.fillStyle = COLORS.bg;
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, W, H);
+    if (palette.scanlines) {
+      ctx.fillStyle = palette.scanlines;
+      for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+    }
     if (state === "idle") return;
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = palette.particleGlow;
     for (const p of particles) {
-      ctx.shadowColor = p.color;
-      p.draw(ctx);
+      const color = palette[p.source].color;
+      ctx.shadowColor = color;
+      p.draw(ctx, color);
     }
     ctx.restore();
-    asteroids.forEach((a) => a.draw(ctx));
-    powerUps.forEach((p) => p.draw(ctx, now));
-    bullets.forEach((b) => b.draw(ctx));
-    if (state === "playing" || state === "dead") ship.draw(ctx);
+    asteroids.forEach((a) => a.draw(ctx, palette));
+    powerUps.forEach((p) => p.draw(ctx, palette, now));
+    bullets.forEach((b) => b.draw(ctx, palette));
+    if (state === "playing" || state === "dead") ship.draw(ctx, palette);
   }
   // ── Loop ──
+  let lastNow = 0; // timestamp del último frame, para repintar igual en pausa
   function loop(ts: number) {
     rafId = requestAnimationFrame(loop);
     if (paused) {
@@ -566,6 +599,7 @@ export function createMeteoroEngine(
     const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
     lastTime = ts;
     update(dt);
+    lastNow = ts;
     draw(ts);
     if (state !== "idle") emitStats();
   }
@@ -607,6 +641,11 @@ export function createMeteoroEngine(
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = null;
       removeListeners();
+    },
+    // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
+    setSkin(skin) {
+      palette = METEORO_SKINS[skin];
+      if (!destroyed) draw(lastNow);
     },
   };
 }

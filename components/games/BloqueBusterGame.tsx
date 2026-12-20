@@ -7,6 +7,7 @@ import {
 import type { PlayableGameProps } from "./registry";
 export default function BloqueBusterGame({
   paused,
+  skin,
   onStats,
   onGameOver,
   ref,
@@ -40,6 +41,10 @@ export default function BloqueBusterGame({
     if (paused) engine.pause();
     else engine.resume();
   }, [paused]);
+  // Cambiar de skin solo repinta: el motor no se recrea ni reinicia la partida.
+  useEffect(() => {
+    engineRef.current?.setSkin(skin);
+  }, [skin]);
   useImperativeHandle(
     ref,
     () => ({

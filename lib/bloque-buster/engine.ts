@@ -1,6 +1,12 @@
 // Motor de BLOQUE BUSTER (SPEC 07): port de references/started-games/04-arkanoid/game.js.
 // Sin globals ni DOM más allá del canvas recibido. No dibuja HUD ni overlays.
+import type { SkinId } from "@/lib/skins";
 import { PATTERNS, type BlockColor, type LevelBlock } from "./levels";
+import {
+  BLOQUE_BUSTER_SKINS,
+  type BlockPattern,
+  type BloqueBusterPalette,
+} from "./skins";
 export type BloqueBusterStats = { score: number; lives: number; level: number };
 export type BloqueBusterCallbacks = {
   onStats: (stats: BloqueBusterStats) => void; // solo cuando algún valor cambia
@@ -12,6 +18,7 @@ export type BloqueBusterEngine = {
   resume(): void; // reanuda sin acumular el tiempo pausado
   end(): number; // detiene la partida y devuelve la puntuación
   destroy(): void; // cancela RAF y retira listeners; idempotente
+  setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
 const W = 800;
 const H = 600;
@@ -35,23 +42,6 @@ const MIN_ANGLE = Math.PI / 18; // 10°
 const MAX_DT = 50; // ms
 const MAX_STEP = 8; // px que avanza la bola por subpaso
 const FLASH_MS = 150;
-// Paleta de la plataforma (app/globals.css) y tonos neón propios.
-const PALETTE = {
-  bg: "#0a0a0f",
-  wall: "rgba(0, 245, 255, 0.45)",
-  cyan: "#00f5ff",
-  magenta: "#ff006e",
-  core: "#ffffff",
-};
-const BLOCK_COLORS: Record<BlockColor, string> = {
-  red: "#ff3b3b",
-  yellow: "#f5ff00",
-  cyan: PALETTE.cyan,
-  magenta: PALETTE.magenta,
-  hotpink: "#ff5fd2",
-  green: "#00ff88",
-  gray: "#9aa5c4",
-};
 const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight"]);
 type Block = { x: number; y: number; color: BlockColor };
 type Flash = Block & { elapsed: number };
@@ -69,6 +59,7 @@ export function createBloqueBusterEngine(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D no disponible");
   const ctx: CanvasRenderingContext2D = context;
+  let palette: BloqueBusterPalette = BLOQUE_BUSTER_SKINS.clasico;
   const paddle = { x: (W - PADDLE_W) / 2 };
   const ball = { x: 0, y: 0, vx: 0, vy: 0 };
   let blocks: Block[] = []; // solo los que siguen en pie
@@ -250,36 +241,110 @@ export function createBloqueBusterEngine(
   // ── Dibujo (sin HUD ni overlays: los pinta la plataforma) ──
   // Muros en los tres lados que rebotan; abajo queda abierto.
   function drawBackground() {
-    ctx.fillStyle = PALETTE.bg;
+    const { wall } = palette;
+    ctx.save();
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = PALETTE.wall;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = wall.color;
+    ctx.lineWidth = wall.width;
+    ctx.shadowColor = wall.color;
+    ctx.shadowBlur = wall.glow;
+    const edge = wall.width / 2;
     ctx.beginPath();
-    ctx.moveTo(1, H);
-    ctx.lineTo(1, 1);
-    ctx.lineTo(W - 1, 1);
-    ctx.lineTo(W - 1, H);
+    ctx.moveTo(edge, H);
+    ctx.lineTo(edge, edge);
+    ctx.lineTo(W - edge, edge);
+    ctx.lineTo(W - edge, H);
     ctx.stroke();
+    ctx.restore();
+  }
+  // Rectángulo interior del bloque (o del destello) dentro de su celda.
+  function blockRect(b: { x: number; y: number }, grow = 0) {
+    const inset = palette.block.inset;
+    return {
+      x: b.x + inset - grow,
+      y: b.y + inset - grow,
+      w: BLOCK_W - inset * 2 + grow * 2,
+      h: BLOCK_H - inset * 2 + grow * 2,
+    };
+  }
+  // Añade al path actual la trama plana de un bloque (skins de paleta limitada).
+  function tracePattern(pattern: BlockPattern, b: Block) {
+    const r = blockRect(b);
+    const line = palette.block.lineWidth;
+    switch (pattern) {
+      case "hollow": // marco grueso + punto central
+        ctx.rect(r.x, r.y, r.w, line);
+        ctx.rect(r.x, r.y + r.h - line, r.w, line);
+        ctx.rect(r.x, r.y + line, line, r.h - line * 2);
+        ctx.rect(r.x + r.w - line, r.y + line, line, r.h - line * 2);
+        ctx.rect(r.x + r.w / 2 - 3, r.y + r.h / 2 - 3, 6, 6);
+        return;
+      case "hstripes":
+        for (let y = 0; y < r.h; y += 4)
+          ctx.rect(r.x, r.y + y, r.w, Math.min(2, r.h - y));
+        return;
+      case "vstripes":
+        for (let x = 0; x < r.w; x += 4)
+          ctx.rect(r.x + x, r.y, Math.min(2, r.w - x), r.h);
+        return;
+      case "checker":
+        for (let y = 0; y < r.h; y += 3)
+          for (let x = (y / 3) % 2 ? 3 : 0; x < r.w; x += 6)
+            ctx.rect(
+              r.x + x,
+              r.y + y,
+              Math.min(3, r.w - x),
+              Math.min(3, r.h - y),
+            );
+        return;
+      case "dots": // marco fino + puntos
+        ctx.rect(r.x, r.y, r.w, 2);
+        ctx.rect(r.x, r.y + r.h - 2, r.w, 2);
+        ctx.rect(r.x, r.y, 2, r.h);
+        ctx.rect(r.x + r.w - 2, r.y, 2, r.h);
+        for (let y = 5; y < r.h - 4; y += 5)
+          for (let x = 5; x < r.w - 4; x += 5) ctx.rect(r.x + x, r.y + y, 2, 2);
+        return;
+      default: // solid
+        ctx.rect(r.x, r.y, r.w, r.h);
+    }
   }
   // Un trazo por color: el glow cuesta 7 llamadas como mucho, no 60.
   function drawBlocks() {
+    const style = palette.block;
     ctx.save();
-    ctx.lineWidth = 2;
-    for (const [name, color] of Object.entries(BLOCK_COLORS)) {
+    ctx.lineWidth = style.lineWidth;
+    for (const [name, { color, pattern }] of Object.entries(palette.blocks)) {
       const group = blocks.filter((b) => b.color === name);
       if (!group.length) continue;
       ctx.beginPath();
-      for (const b of group)
-        ctx.rect(b.x + 3, b.y + 3, BLOCK_W - 6, BLOCK_H - 6);
+      if (pattern !== "glass") {
+        for (const b of group) tracePattern(pattern, b);
+        ctx.fillStyle = color;
+        ctx.fill();
+        continue;
+      }
+      for (const b of group) {
+        const r = blockRect(b);
+        ctx.rect(r.x, r.y, r.w, r.h);
+      }
       ctx.fillStyle = color;
       ctx.strokeStyle = color;
       ctx.shadowColor = color;
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = style.fillAlpha;
       ctx.shadowBlur = 0;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = style.glow;
       ctx.stroke();
+      if (style.core) {
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = style.core;
+        ctx.stroke();
+        ctx.lineWidth = style.lineWidth;
+      }
     }
     ctx.restore();
   }
@@ -289,47 +354,51 @@ export function createBloqueBusterEngine(
     ctx.lineWidth = 2;
     for (const f of flashes) {
       const t = f.elapsed / FLASH_MS;
-      const grow = t * 6;
-      const x = f.x + 3 - grow;
-      const y = f.y + 3 - grow;
-      const w = BLOCK_W - 6 + grow * 2;
-      const h = BLOCK_H - 6 + grow * 2;
+      const { x, y, w, h } = blockRect(f, t * 6);
       ctx.globalAlpha = (1 - t) * 0.85;
-      ctx.fillStyle = PALETTE.core;
+      ctx.fillStyle = palette.flash;
       ctx.fillRect(x, y, w, h);
       ctx.globalAlpha = 1 - t;
-      ctx.strokeStyle = BLOCK_COLORS[f.color];
+      ctx.strokeStyle = palette.blocks[f.color].color;
       ctx.strokeRect(x, y, w, h);
     }
     ctx.restore();
   }
-  // Nave-paleta: las puntas magenta marcan dónde el rebote sale más abierto.
+  // Nave-paleta: las puntas marcan dónde el rebote sale más abierto.
   function drawPaddle() {
     const tip = 12;
+    const { body, tips, glow } = palette.paddle;
     ctx.save();
-    ctx.shadowBlur = 14;
-    ctx.shadowColor = PALETTE.cyan;
-    ctx.fillStyle = PALETTE.cyan;
+    ctx.shadowBlur = glow;
+    ctx.shadowColor = body;
+    ctx.fillStyle = body;
     ctx.fillRect(paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H);
-    ctx.shadowColor = PALETTE.magenta;
-    ctx.fillStyle = PALETTE.magenta;
+    ctx.shadowColor = tips;
+    ctx.fillStyle = tips;
     ctx.fillRect(paddle.x, PADDLE_Y, tip, PADDLE_H);
     ctx.fillRect(paddle.x + PADDLE_W - tip, PADDLE_Y, tip, PADDLE_H);
     ctx.restore();
   }
-  // Núcleo de plasma: centro blanco con halo cian.
+  // Núcleo de plasma: centro claro con halo (o píxel cuadrado en retro).
   function drawBall() {
+    const { halo, core, glow, shape } = palette.ball;
     const cx = ball.x + BALL / 2;
     const cy = ball.y + BALL / 2;
     ctx.save();
-    ctx.shadowBlur = 18;
-    ctx.shadowColor = PALETTE.cyan;
-    ctx.fillStyle = PALETTE.cyan;
+    if (shape === "square") {
+      ctx.fillStyle = halo;
+      ctx.fillRect(ball.x + 2, ball.y + 2, BALL - 4, BALL - 4);
+      ctx.restore();
+      return;
+    }
+    ctx.shadowBlur = glow;
+    ctx.shadowColor = halo;
+    ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(cx, cy, BALL / 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = PALETTE.core;
+    ctx.fillStyle = core;
     ctx.beginPath();
     ctx.arc(cx, cy, BALL / 4, 0, Math.PI * 2);
     ctx.fill();
@@ -406,6 +475,11 @@ export function createBloqueBusterEngine(
       destroyed = true;
       stopLoop();
       removeListeners();
+    },
+    // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
+    setSkin(skin) {
+      palette = BLOQUE_BUSTER_SKINS[skin];
+      if (!destroyed) draw();
     },
   };
 }

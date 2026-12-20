@@ -10,9 +10,9 @@ Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `ne
 
 | Juego         | Skins                       | Paletas                    |
 | ------------- | --------------------------- | -------------------------- |
-| METEORO       | pendiente                   | —                          |
+| METEORO       | `clasico`, `neon`, `retro`  | `lib/meteoro/skins.ts`     |
 | CAÍDA         | pendiente                   | —                          |
-| BLOQUE BUSTER | pendiente                   | —                          |
+| BLOQUE BUSTER | `clasico`, `neon`, `retro`  | `lib/bloque-buster/skins.ts` |
 | SERPENTINA    | `clasico`, `neon`, `retro`  | `lib/serpentina/skins.ts`  |
 
 ## Resumen
@@ -35,6 +35,7 @@ Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `ne
   - `←` `→`: rotar la nave
   - `↑`: propulsar
   - `ESPACIO`: disparar
+- **Skins:** `clasico` (aspecto original), `neon` (negro puro, nave amarillo láser y meteoros violeta como tubos de neón con filamento claro y glow fuerte, disparos y llama rosa, power-up cian), `retro` (monitor vectorial de fósforo verde, sin glow, scanlines cada 3 px; elementos distinguidos por luminosidad y forma: esquinas rectas, disparos cuadrados). Paletas en `lib/meteoro/skins.ts`.
 
 ## 2. CAÍDA
 
@@ -60,6 +61,7 @@ Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `ne
 - **HUD:** puntuación, 3 vidas, nivel
 - **Controles:**
   - `←` `→` / ratón: mover la paleta
+- **Skins:** `clasico` (bloques de cristal con borde neón, paleta cian/magenta), `neon` (negro puro, tubos de borde grueso con filamento blanco y glow fuerte, muro violeta, paleta rosa con puntas cian, bola amarilla), `retro` (fósforo verde plano en 3 tonos; las filas se distinguen por tono + trama: sólido, rayas H/V, hueco, ajedrez, puntos; bola cuadrada). Paletas en `lib/bloque-buster/skins.ts`.
 
 ## 4. SERPENTINA
 
