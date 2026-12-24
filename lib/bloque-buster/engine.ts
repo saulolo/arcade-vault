@@ -18,6 +18,9 @@ export type BloqueBusterEngine = {
   resume(): void; // reanuda sin acumular el tiempo pausado
   end(): number; // detiene la partida y devuelve la puntuación
   destroy(): void; // cancela RAF y retira listeners; idempotente
+  press(code: string, repeat?: boolean): void; // tecla equivalente; ignorado en pausa o fuera de partida
+  release(code: string): void; // se acepta siempre, también en pausa
+  moveBy(dx: number): void; // desplaza la paleta dx px del canvas; ignorado en pausa o fuera de partida
   setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
 const W = 800;
@@ -42,7 +45,9 @@ const MIN_ANGLE = Math.PI / 18; // 10°
 const MAX_DT = 50; // ms
 const MAX_STEP = 8; // px que avanza la bola por subpaso
 const FLASH_MS = 150;
-const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight"]);
+type GameKey = "ArrowLeft" | "ArrowRight";
+const isGameKey = (code: string): code is GameKey =>
+  code === "ArrowLeft" || code === "ArrowRight";
 type Block = { x: number; y: number; color: BlockColor };
 type Flash = Block & { elapsed: number };
 type State = "idle" | "playing" | "gameover" | "ended";
@@ -207,15 +212,27 @@ export function createBloqueBusterEngine(
       target.isContentEditable
     );
   }
-  function onKeyDown(e: KeyboardEvent) {
-    if (isTypingTarget(e.target) || !GAME_KEYS.has(e.code)) return;
+  // Lógica común a teclado y controles táctiles.
+  function press(code: string) {
     if (paused || state !== "playing") return;
-    e.preventDefault();
-    held[e.code as keyof typeof held] = true;
+    if (isGameKey(code)) held[code] = true;
   }
   // Soltar siempre cuenta, también en pausa: evita teclas «pegadas».
+  function release(code: string) {
+    if (isGameKey(code)) held[code] = false;
+  }
+  function moveBy(dx: number) {
+    if (paused || state !== "playing") return;
+    movePaddle(paddle.x + dx);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (isTypingTarget(e.target) || !isGameKey(e.code)) return;
+    if (paused || state !== "playing") return;
+    e.preventDefault();
+    press(e.code);
+  }
   function onKeyUp(e: KeyboardEvent) {
-    if (GAME_KEYS.has(e.code)) held[e.code as keyof typeof held] = false;
+    release(e.code);
   }
   function onMouseMove(e: MouseEvent) {
     if (paused || state !== "playing") return;
@@ -476,6 +493,9 @@ export function createBloqueBusterEngine(
       stopLoop();
       removeListeners();
     },
+    press,
+    release,
+    moveBy,
     // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
     setSkin(skin) {
       palette = BLOQUE_BUSTER_SKINS[skin];

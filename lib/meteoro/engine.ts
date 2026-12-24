@@ -18,6 +18,8 @@ export type MeteoroEngine = {
   resume(): void;
   end(): number; // detiene la partida y devuelve la puntuación actual
   destroy(): void; // cancela RAF y retira listeners
+  press(code: string, repeat?: boolean): void; // tecla equivalente; repeat = disparo nuevo sin soltar
+  release(code: string): void; // se acepta siempre, también en pausa
   setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
 // ── Lienzo ───────────────────────────────────────────────────────────────────
@@ -386,16 +388,23 @@ export function createMeteoroEngine(
   function isActive() {
     return !paused && (state === "playing" || state === "dead");
   }
+  // Lógica común a teclado y controles táctiles.
+  function press(code: string, repeat = false) {
+    if (!GAME_KEYS.has(code) || !isActive()) return;
+    if (repeat || !keys[code]) justPressed[code] = true;
+    keys[code] = true;
+  }
+  function release(code: string) {
+    if (GAME_KEYS.has(code)) keys[code] = false;
+  }
   function onKeyDown(e: KeyboardEvent) {
     if (isTypingTarget(e.target) || !GAME_KEYS.has(e.code)) return;
     if (!isActive()) return;
     e.preventDefault();
-    if (!keys[e.code]) justPressed[e.code] = true;
-    keys[e.code] = true;
+    press(e.code); // sin repeat: mantener Espacio dispara una sola vez
   }
   function onKeyUp(e: KeyboardEvent) {
-    if (!GAME_KEYS.has(e.code)) return;
-    keys[e.code] = false;
+    release(e.code);
   }
   function clearInput() {
     for (const k of Object.keys(keys)) keys[k] = false;
@@ -642,6 +651,8 @@ export function createMeteoroEngine(
       rafId = null;
       removeListeners();
     },
+    press,
+    release,
     // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
     setSkin(skin) {
       palette = METEORO_SKINS[skin];

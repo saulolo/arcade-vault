@@ -8,6 +8,7 @@ import {
   type PlayableGameHandle,
   type PlayableStats,
 } from "@/components/games/registry";
+import TouchControls from "@/components/games/TouchControls";
 import { submitScore } from "@/lib/leaderboard/client";
 import { DEFAULT_SKIN, SKINS, useSkin } from "@/lib/skins";
 const SCORES_KEY = "av_scores";
@@ -61,6 +62,9 @@ export default function GamePlayer({ game }: { game: Game }) {
   const [stats, setStats] = useState<PlayableStats>(initialStats);
   const [finalScore, setFinalScore] = useState(0);
   const coarse = useCoarsePointer();
+  // Modo táctil: puntero grueso en un juego que declara controles táctiles.
+  const touch = coarse ? entry?.touch : undefined;
+  const isTouch = touch !== undefined;
   const [chosenSkin, setSkin] = useSkin();
   const hasSkins = entry?.skins === true;
   const skin = hasSkins ? chosenSkin : DEFAULT_SKIN;
@@ -101,9 +105,34 @@ export default function GamePlayer({ game }: { game: Game }) {
     setStarted(true);
     gameRef.current?.start();
   };
+  // Modo inmersivo: sin scroll de página. Se retira en el cleanup porque Next
+  // conserva la ruta oculta (Activity) y afectaría a otras páginas.
+  useEffect(() => {
+    if (!isTouch) return;
+    const root = document.documentElement;
+    root.classList.add("immersive-lock");
+    return () => root.classList.remove("immersive-lock");
+  }, [isTouch]);
+  // Pausa automática en táctil: al girar el dispositivo o al ocultarse la página.
+  // Solo con la partida en curso: con el modal abierto, el teclado virtual de
+  // Android puede cambiar la orientación detectada.
+  useEffect(() => {
+    if (!isTouch || !started || over) return;
+    const pause = () => setPaused(true);
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    const orientation = window.matchMedia("(orientation: portrait)");
+    orientation.addEventListener("change", pause);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      orientation.removeEventListener("change", pause);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isTouch, started, over]);
   // Pantalla de inicio: Espacio arranca la partida.
   useEffect(() => {
-    if (!isReal || started || coarse) return;
+    if (!isReal || started || (coarse && !isTouch)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.repeat) return;
       const t = e.target;
@@ -157,10 +186,18 @@ export default function GamePlayer({ game }: { game: Game }) {
   };
   const playing = !isReal || (started && !over);
   return (
-    <div className="av-player fade-in">
+    <div
+      className={isTouch ? "av-player immersive" : "av-player fade-in"}
+      data-touch={touch?.kind}
+      onContextMenu={(e) => {
+        // Una pulsación larga no debe abrir el menú (salvo en las iniciales).
+        if (isTouch && !(e.target instanceof HTMLInputElement))
+          e.preventDefault();
+      }}
+    >
       <div className="player-hud">
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-          <div className="hud-stat">
+          <div className="hud-stat player">
             <div className="l">Jugador</div>
             <div className="v" style={{ color: "var(--ink)" }}>
               {name}
@@ -211,7 +248,7 @@ export default function GamePlayer({ game }: { game: Game }) {
           </Link>
         </div>
       </div>
-      {hasSkins && (
+      {hasSkins && !(isTouch && started) && (
         <div className="skin-picker" role="group" aria-label="Tema del juego">
           <span className="skin-label">TEMA</span>
           {SKINS.map((s) => (
@@ -232,87 +269,122 @@ export default function GamePlayer({ game }: { game: Game }) {
           ))}
         </div>
       )}
-      <div className="crt">
-        <div className="crt-screen">
-          {isReal ? (
-            <Playable
-              ref={gameRef}
-              paused={paused}
-              skin={skin}
-              onStats={setStats}
-              onGameOver={onGameOver}
-            />
-          ) : (
-            <div className="game-arena">
-              <div className="grid-floor"></div>
-              <div className="enemy e1"></div>
-              <div className="enemy e2"></div>
-              <div className="enemy e3"></div>
-              <div className="player-ship"></div>
-            </div>
-          )}
-          {isReal && !started && (
-            <div className="crt-content start-screen">
-              {coarse ? (
-                <div className="needs-keyboard">
-                  <div className="pixel">REQUIERE TECLADO</div>
-                  <p>
-                    Este juego se controla con flechas y barra espaciadora.
-                    Ábrelo en un ordenador con teclado.
-                  </p>
-                </div>
-              ) : (
-                <button type="button" className="start-hit" onClick={startReal}>
-                  <span className="pixel start-cta">PULSA ESPACIO</span>
-                  <span className="start-sub">o haz clic en la pantalla</span>
-                  <span className="controls">
-                    {entry.controls.map((c) => (
-                      <span className="control-row" key={c.action}>
-                        <span className="control-keys">
-                          {c.keys.map((k) => (
-                            <kbd key={k} className="keycap">
-                              {k}
-                            </kbd>
-                          ))}
-                        </span>
-                        <span className="control-action">{c.action}</span>
+      <div className="crt-slot">
+        <div className="crt">
+          <div className="crt-screen">
+            {isReal ? (
+              <Playable
+                ref={gameRef}
+                paused={paused}
+                skin={skin}
+                onStats={setStats}
+                onGameOver={onGameOver}
+              />
+            ) : (
+              <div className="game-arena">
+                <div className="grid-floor"></div>
+                <div className="enemy e1"></div>
+                <div className="enemy e2"></div>
+                <div className="enemy e3"></div>
+                <div className="player-ship"></div>
+              </div>
+            )}
+            {isReal && !started && (
+              <div className="crt-content start-screen">
+                {touch ? (
+                  <button
+                    type="button"
+                    className="start-hit"
+                    onClick={startReal}
+                  >
+                    <span className="pixel start-cta">TOCA PARA EMPEZAR</span>
+                    {touch.kind === "buttons" ? (
+                      <span className="controls">
+                        {touch.buttons.map((b) => (
+                          <span className="control-row" key={b.code}>
+                            <span className="control-keys">
+                              <kbd className="keycap">{b.label}</kbd>
+                            </span>
+                            <span className="control-action">{b.action}</span>
+                          </span>
+                        ))}
                       </span>
-                    ))}
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
-          {paused && (
-            <div
-              className="crt-content"
-              style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}
-            >
-              <div>
-                <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
-                  EN PAUSA
-                </div>
-                <div
-                  className="mono"
-                  style={{
-                    fontSize: 11,
-                    color: "var(--ink-dim)",
-                    marginTop: 10,
-                    letterSpacing: "0.16em",
-                  }}
-                >
-                  PULSA REANUDAR PARA CONTINUAR
+                    ) : (
+                      <span className="control-action">{touch.hint}</span>
+                    )}
+                  </button>
+                ) : coarse ? (
+                  <div className="needs-keyboard">
+                    <div className="pixel">REQUIERE TECLADO</div>
+                    <p>
+                      Este juego se controla con flechas y barra espaciadora.
+                      Ábrelo en un ordenador con teclado.
+                    </p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="start-hit"
+                    onClick={startReal}
+                  >
+                    <span className="pixel start-cta">PULSA ESPACIO</span>
+                    <span className="start-sub">o haz clic en la pantalla</span>
+                    <span className="controls">
+                      {entry.controls.map((c) => (
+                        <span className="control-row" key={c.action}>
+                          <span className="control-keys">
+                            {c.keys.map((k) => (
+                              <kbd key={k} className="keycap">
+                                {k}
+                              </kbd>
+                            ))}
+                          </span>
+                          <span className="control-action">{c.action}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+            {paused && (
+              <div
+                className="crt-content"
+                style={{ background: "rgba(0,0,0,0.6)", zIndex: 5 }}
+              >
+                <div>
+                  <div className="pixel neon-yellow" style={{ fontSize: 22 }}>
+                    EN PAUSA
+                  </div>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      color: "var(--ink-dim)",
+                      marginTop: 10,
+                      letterSpacing: "0.16em",
+                    }}
+                  >
+                    PULSA REANUDAR PARA CONTINUAR
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
-        <div className="crt-bottom">
-          <span className="led">SEÑAL OK</span>
-          <span>{game.title} · CRT-83 · 60 HZ</span>
-          <span>CARGA · 1MB</span>
+            )}
+          </div>
+          <div className="crt-bottom">
+            <span className="led">SEÑAL OK</span>
+            <span>{game.title} · CRT-83 · 60 HZ</span>
+            <span>CARGA · 1MB</span>
+          </div>
         </div>
       </div>
+      {touch && (
+        <TouchControls
+          scheme={touch}
+          handle={gameRef}
+          active={started && !over && !paused}
+        />
+      )}
       {over && (
         <div className="modal-bd">
           <div className="modal">
