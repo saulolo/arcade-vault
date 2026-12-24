@@ -170,14 +170,14 @@ Interrupciones y guardado:
 - [x] Girar el dispositivo durante la partida muestra "EN PAUSA" y conserva puntuación y estado.
 - [x] Cambiar de pestaña o de app durante la partida la deja en "EN PAUSA" al volver.
 - [x] Ningún botón queda pulsado tras pausar, girar o terminar la partida.
-- [ ] El modal de fin cabe en pantalla en ambas orientaciones y enfocar las iniciales no hace zoom en iOS.
+- [x] El modal de fin cabe en pantalla en ambas orientaciones y enfocar las iniciales no hace zoom en iOS.
 - [x] GUARDAR desde el móvil crea una fila en `scores` con el `game_id` del juego.
 
 Regresión y dispositivo real:
 
 - [x] En escritorio, los 4 juegos y su layout se comportan igual que antes.
 - [x] Los juegos simulados se ven igual que antes en móvil y escritorio.
-- [ ] Los 4 juegos se completan de inicio a guardado en un móvil físico.
+- [x] Los 4 juegos se completan de inicio a guardado en un móvil físico.
 - [x] `CLAUDE.md` y `references/implemented-games.md` describen los controles táctiles.
 
 ## Decisiones tomadas y descartadas
