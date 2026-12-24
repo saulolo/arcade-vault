@@ -5,8 +5,10 @@ import type { Game } from "@/lib/games";
 import { useSession } from "@/lib/session";
 import {
   PLAYABLE,
+  type PadControl,
   type PlayableGameHandle,
   type PlayableStats,
+  type TouchScheme,
 } from "@/components/games/registry";
 import TouchControls from "@/components/games/TouchControls";
 import { submitScore } from "@/lib/leaderboard/client";
@@ -39,6 +41,24 @@ function useCoarsePointer() {
     () => window.matchMedia(COARSE_QUERY).matches,
     () => false,
   );
+}
+const PAD_LABELS: Record<PadControl, string> = {
+  up: "↑",
+  down: "↓",
+  left: "←",
+  right: "→",
+  a: "A",
+  b: "B",
+};
+// Una fila por acción: los controles que hacen lo mismo comparten fila.
+function padRows({ pad }: TouchScheme) {
+  const rows = new Map<string, string[]>();
+  for (const control of Object.keys(PAD_LABELS) as PadControl[]) {
+    const action = pad[control]?.action;
+    if (!action) continue;
+    rows.set(action, [...(rows.get(action) ?? []), PAD_LABELS[control]]);
+  }
+  return [...rows];
 }
 function blurActive() {
   if (document.activeElement instanceof HTMLElement)
@@ -188,7 +208,6 @@ export default function GamePlayer({ game }: { game: Game }) {
   return (
     <div
       className={isTouch ? "av-player immersive" : "av-player fade-in"}
-      data-touch={touch?.kind}
       onContextMenu={(e) => {
         // Una pulsación larga no debe abrir el menú (salvo en las iniciales).
         if (isTouch && !(e.target instanceof HTMLInputElement))
@@ -298,19 +317,24 @@ export default function GamePlayer({ game }: { game: Game }) {
                     onClick={startReal}
                   >
                     <span className="pixel start-cta">TOCA PARA EMPEZAR</span>
-                    {touch.kind === "buttons" ? (
-                      <span className="controls">
-                        {touch.buttons.map((b) => (
-                          <span className="control-row" key={b.code}>
-                            <span className="control-keys">
-                              <kbd className="keycap">{b.label}</kbd>
-                            </span>
-                            <span className="control-action">{b.action}</span>
+                    <span className="controls">
+                      {padRows(touch).map(([action, keys]) => (
+                        <span className="control-row" key={action}>
+                          <span className="control-keys">
+                            {keys.map((k) => (
+                              <kbd key={k} className="keycap">
+                                {k}
+                              </kbd>
+                            ))}
                           </span>
-                        ))}
+                          <span className="control-action">{action}</span>
+                        </span>
+                      ))}
+                    </span>
+                    {touch.gesture && (
+                      <span className="control-action">
+                        {touch.gesture.hint}
                       </span>
-                    ) : (
-                      <span className="control-action">{touch.hint}</span>
                     )}
                   </button>
                 ) : coarse ? (
