@@ -1288,13 +1288,13 @@
       max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
       max(8px, env(safe-area-inset-left));
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) 112px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "hud hud"
-      "skin skin"
-      "screen screen"
-      "padl padr";
+      "hud"
+      "skin"
+      "screen"
+      "pad";
     gap: 8px;
     background: var(--bg);
     overflow: hidden;
@@ -1393,45 +1393,252 @@
     letter-spacing: 0;
     text-transform: none;
   }
-  /* Botones táctiles: mismo lenguaje que las teclas de la pantalla de inicio. */
-  .touch-pad {
+  /* Gamepad neón MK-II (SPEC 13), portado de references/gamepad-assets.
+     El fondo no captura punteros: el gesto funciona también sobre la carcasa. */
+  .gamepad {
+    --dp: 56px;
+    --dp-step: calc(var(--dp) + 3px);
+    grid-area: pad;
+    justify-self: center;
+    position: relative;
+    z-index: 7;
+    width: 100%;
+    max-width: 760px;
     display: flex;
-    gap: 8px;
-    align-self: end;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 12px;
+    background: linear-gradient(180deg, #1c1c28 0%, #0c0c14 100%);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow:
+      0 30px 80px -30px rgba(0, 245, 255, 0.4),
+      0 0 0 1px rgba(255, 255, 255, 0.02),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.6);
+    pointer-events: none;
     touch-action: none;
   }
-  .touch-pad.left {
-    --tone: var(--cyan);
-    grid-area: padl;
-    justify-self: start;
+  .gamepad::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(0, 245, 255, 0.14);
+    border-radius: 12px;
   }
-  .touch-pad.right {
-    --tone: var(--magenta);
-    grid-area: padr;
-    justify-self: end;
+  .gamepad::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px
+    );
+    background-size: 8px 8px;
+    border-radius: inherit;
+    opacity: 0.6;
   }
-  .touch-btn {
-    width: clamp(56px, 16.4vw, 72px);
-    height: 72px;
-    display: inline-flex;
+  .gp-dpad {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: calc(var(--dp) + 2 * var(--dp-step));
+    height: calc(var(--dp) + 2 * var(--dp-step));
+  }
+  .dp,
+  .dp-hub {
+    position: absolute;
+    width: var(--dp);
+    height: var(--dp);
+    display: flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--mono);
-    font-size: 26px;
-    line-height: 1;
-    color: var(--tone);
-    background: color-mix(in srgb, var(--tone) 8%, transparent);
-    border: 1px solid var(--tone);
-    border-bottom-width: 4px;
+  }
+  .dp {
+    padding: 0;
+    color: var(--ink-dim);
+    background: linear-gradient(180deg, #1a1a25, #0a0a12);
+    border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 10px;
-    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 35%, transparent);
+    box-shadow:
+      0 4px 0 #050507,
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.6);
+    transition:
+      transform 80ms,
+      box-shadow 140ms,
+      color 140ms,
+      border-color 140ms;
+    pointer-events: auto;
     touch-action: none;
   }
-  .touch-btn[data-pressed] {
-    color: var(--bg);
-    background: var(--tone);
-    transform: translateY(2px);
-    border-bottom-width: 2px;
+  .dp svg {
+    width: 22px;
+    height: 22px;
+  }
+  .dp-up {
+    top: 0;
+    left: var(--dp-step);
+  }
+  .dp-down {
+    bottom: 0;
+    left: var(--dp-step);
+  }
+  .dp-left {
+    top: var(--dp-step);
+    left: 0;
+  }
+  .dp-right {
+    top: var(--dp-step);
+    right: 0;
+  }
+  .dp[data-pressed] {
+    transform: translateY(3px);
+    color: var(--cyan);
+    background: linear-gradient(180deg, #08161e, #030a0e);
+    border-color: var(--cyan);
+    box-shadow:
+      0 1px 0 #050507,
+      inset 0 0 16px rgba(0, 245, 255, 0.45),
+      0 0 16px rgba(0, 245, 255, 0.5);
+  }
+  .dp[data-pressed] svg {
+    filter: drop-shadow(0 0 6px var(--cyan)) drop-shadow(0 0 12px var(--cyan));
+  }
+  .dp-hub {
+    top: var(--dp-step);
+    left: var(--dp-step);
+    background: radial-gradient(circle at 50% 50%, #181822 0%, #08080d 80%);
+    border: 1px solid rgba(0, 245, 255, 0.15);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 0 12px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .dp-gem {
+    width: 12px;
+    height: 12px;
+    background: var(--cyan);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    animation: gem-pulse 2s ease-in-out infinite;
+  }
+  @keyframes gem-pulse {
+    50% {
+      opacity: 0.35;
+      transform: scale(0.85);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dp-gem {
+      animation: none;
+    }
+  }
+  .gp-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 16px;
+  }
+  .ab {
+    position: relative;
+    width: clamp(64px, 18vw, 74px);
+    aspect-ratio: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 32% 26%,
+        rgba(255, 255, 255, 0.25),
+        transparent 50%
+      ),
+      radial-gradient(circle at 50% 55%, var(--ab-mid), var(--ab-deep) 75%);
+    box-shadow:
+      0 6px 0 #050507,
+      0 0 22px var(--ab-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.4);
+    transition:
+      transform 80ms,
+      box-shadow 140ms;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .ab.a {
+    color: var(--magenta);
+    --ab-mid: rgba(255, 0, 110, 0.7);
+    --ab-deep: rgba(110, 0, 40, 0.95);
+    --ab-glow: rgba(255, 0, 110, 0.4);
+  }
+  .ab.b {
+    color: var(--cyan);
+    --ab-mid: rgba(0, 200, 230, 0.7);
+    --ab-deep: rgba(0, 50, 70, 0.95);
+    --ab-glow: rgba(0, 245, 255, 0.4);
+  }
+  .ab-letter {
+    position: relative;
+    font-family: var(--pixel);
+    font-size: 22px;
+    color: #fff;
+    text-shadow:
+      0 0 8px var(--ab-glow),
+      0 0 18px var(--ab-mid),
+      0 1px 0 rgba(0, 0, 0, 0.6);
+  }
+  .ab-ring {
+    position: absolute;
+    inset: -8px;
+    border: 1px dashed currentColor;
+    border-radius: 50%;
+    opacity: 0;
+    transition:
+      opacity 140ms,
+      transform 200ms;
+  }
+  .ab[data-pressed] {
+    transform: translateY(4px) scale(0.97);
+    box-shadow:
+      0 1px 0 #050507,
+      0 0 36px var(--ab-glow),
+      inset 0 0 18px rgba(0, 0, 0, 0.5);
+  }
+  .ab[data-pressed] .ab-ring {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  /* Sin función en este juego: visible, apagado y transparente al toque. */
+  .dp[aria-disabled="true"],
+  .ab[aria-disabled="true"] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .ab[aria-disabled="true"] {
+    box-shadow: 0 6px 0 #050507;
+  }
+  /* 320px: se aprietan separaciones y paddings; los botones no bajan de 56px. */
+  @media (orientation: portrait) and (max-width: 360px) {
+    .gamepad {
+      --dp-step: calc(var(--dp) + 1px);
+      gap: 6px;
+      padding: 8px 3px;
+    }
+    .gp-actions {
+      gap: 8px;
+    }
+    /* Selector de tema en una sola fila: deja más alto al canvas y a su texto. */
+    .immersive .skin-picker,
+    .immersive .skin-picker .skin-opt {
+      gap: 4px;
+      font-size: 8px;
+    }
+    .immersive .skin-opt {
+      padding: 9px 5px;
+    }
   }
   .touch-gesture {
     grid-column: 1 / -1;
@@ -1473,28 +1680,39 @@
   }
   @media (orientation: landscape) {
     .av-player.immersive {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: 174px minmax(0, 1fr) 174px;
       grid-template-rows: auto auto minmax(0, 1fr);
-      grid-template-areas:
-        "hud"
-        "skin"
-        "screen";
-    }
-    .av-player.immersive[data-touch="buttons"] {
-      grid-template-columns: 184px minmax(0, 1fr) 184px;
       grid-template-areas:
         "hud hud hud"
         "skin skin skin"
         "padl screen padr";
     }
+    /* Sin carcasa: el D-pad y A/B pasan a ser celdas de la rejilla. */
+    .immersive .gamepad {
+      display: contents;
+    }
+    .immersive .gamepad::before,
+    .immersive .gamepad::after {
+      display: none;
+    }
+    .immersive .gp-dpad,
+    .immersive .gp-actions {
+      z-index: 7;
+      align-self: center;
+    }
+    .immersive .gp-dpad {
+      grid-area: padl;
+      justify-self: start;
+    }
+    .immersive .gp-actions {
+      grid-area: padr;
+      justify-self: end;
+    }
     .immersive .crt-slot {
       align-items: center;
     }
-    .immersive .touch-btn {
-      width: 56px;
-    }
   }
-  /* Pantallas muy estrechas: los 5 botones de CAÍDA necesitan todo el ancho. */
+  /* Pantallas muy estrechas: el gamepad necesita todo el ancho. */
   @media (max-width: 340px) {
     .av-player.immersive {
       padding-left: 0;

@@ -4,16 +4,21 @@ Juegos reales y jugables de la plataforma: tienen motor propio en canvas, entrad
 
 Datos de Supabase consultados el 18/12/2026.
 
-## Controles táctiles (SPEC 12)
+## Controles táctiles (SPEC 12 y SPEC 13)
 
-Los 4 juegos reales se juegan en dispositivos táctiles (`pointer: coarse`) con un reproductor inmersivo en vertical y horizontal. Cada entrada declara su esquema en `touch` (`PlayableEntry`); `components/games/TouchControls.tsx` lo dibuja. La partida se pausa sola al girar el dispositivo o al ocultarse la página. El teclado físico sigue funcionando.
+Los 4 juegos reales se juegan en dispositivos táctiles (`pointer: coarse`) con un reproductor inmersivo en vertical y horizontal. Todos muestran el mismo gamepad neón (D-pad + B/A, `references/gamepad-assets/`): carcasa bajo el canvas en vertical; D-pad a la izquierda y B/A a la derecha, sin carcasa, en horizontal. Cada entrada declara `touch: { pad, gesture? }` (`PlayableEntry`); `components/games/TouchControls.tsx` lo dibuja. La partida se pausa sola al girar el dispositivo o al ocultarse la página. El teclado físico sigue funcionando.
 
-| Juego         | Esquema   | Controles                                                                 |
-| ------------- | --------- | ------------------------------------------------------------------------- |
-| METEORO       | `buttons` | izquierda: `←` `→` rotar; derecha: `▲` propulsar, `●` disparar (continuo) |
-| CAÍDA         | `buttons` | izquierda: `←` `→` `↓` (repiten); derecha: `↻` rotar, `⤓` caída           |
-| BLOQUE BUSTER | `drag`    | arrastre relativo del dedo: la paleta recorre lo mismo que el dedo        |
-| SERPENTINA    | `swipe`   | swipe en 4 direcciones; se encadenan giros sin levantar el dedo           |
+| Control | METEORO              | CAÍDA           | BLOQUE BUSTER   | SERPENTINA |
+| ------- | -------------------- | --------------- | --------------- | ---------- |
+| `↑`     | propulsar            | rotar           | —               | arriba     |
+| `↓`     | —                    | bajar (repite)  | —               | abajo      |
+| `←`     | rotar izq.           | mover (repite)  | mover paleta    | izquierda  |
+| `→`     | rotar der.           | mover (repite)  | mover paleta    | derecha    |
+| `A`     | disparar (continuo)  | rotar           | —               | —          |
+| `B`     | propulsar            | caída           | —               | —          |
+| Gesto   | —                    | —               | arrastre (drag) | swipe      |
+
+`—` = botón atenuado, sin efecto.
 
 ## Skins
 
