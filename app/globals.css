@@ -1268,6 +1268,239 @@
   .skin-opt[data-skin="retro"][aria-pressed="true"]::before {
     box-shadow: none;
   }
+  /* ===== modo inmersivo táctil (SPEC 12) ===== */
+  html.immersive-lock,
+  html.immersive-lock body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* Por encima de Nav (50-60) y por debajo de .modal-bd (80). */
+  .av-player.immersive {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100dvh;
+    z-index: 70;
+    max-width: none;
+    margin: 0;
+    padding: max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) 112px;
+    grid-template-areas:
+      "hud hud"
+      "skin skin"
+      "screen screen"
+      "padl padr";
+    gap: 8px;
+    background: var(--bg);
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .immersive .player-hud {
+    grid-area: hud;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 10px;
+  }
+  .immersive .player-hud > div:first-child {
+    gap: 16px !important;
+  }
+  .immersive .hud-stat.player {
+    display: none;
+  }
+  .immersive .hud-stat .l {
+    font-size: 9px;
+  }
+  .immersive .hud-stat .v {
+    font-size: 12px;
+  }
+  .immersive .hud-actions {
+    gap: 8px;
+    margin-left: auto;
+  }
+  .immersive .hud-actions .btn {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 9px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .immersive .skin-picker {
+    grid-area: skin;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+  }
+  .immersive .skin-picker {
+    font-size: 9px;
+  }
+  .immersive .skin-picker .skin-label {
+    margin: 0;
+  }
+  .immersive .skin-opt {
+    gap: 6px;
+    padding: 9px 8px;
+  }
+  .immersive .crt-slot {
+    grid-area: screen;
+    min-width: 0;
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    touch-action: none;
+  }
+  /* El mayor 4:3 que cabe en el hueco, contando el marco de 6px. */
+  .immersive .crt {
+    width: min(100cqw, calc((100cqh - 12px) * 4 / 3 + 12px));
+    padding: 6px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px #2a2a35;
+  }
+  .immersive .crt-screen {
+    border-radius: 6px;
+  }
+  .immersive .crt-bottom {
+    display: none;
+  }
+  .immersive .start-hit {
+    gap: 10px;
+    padding: 8px;
+  }
+  .immersive .start-cta {
+    font-size: 14px;
+  }
+  .immersive .controls {
+    gap: 6px 12px;
+    margin: 0;
+  }
+  .immersive .keycap {
+    font-size: 9px;
+    padding: 0.35em 0.6em 0.25em;
+  }
+  .immersive .control-action {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  /* Botones táctiles: mismo lenguaje que las teclas de la pantalla de inicio. */
+  .touch-pad {
+    display: flex;
+    gap: 8px;
+    align-self: end;
+    touch-action: none;
+  }
+  .touch-pad.left {
+    --tone: var(--cyan);
+    grid-area: padl;
+    justify-self: start;
+  }
+  .touch-pad.right {
+    --tone: var(--magenta);
+    grid-area: padr;
+    justify-self: end;
+  }
+  .touch-btn {
+    width: clamp(56px, 16.4vw, 72px);
+    height: 72px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 26px;
+    line-height: 1;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 8%, transparent);
+    border: 1px solid var(--tone);
+    border-bottom-width: 4px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 35%, transparent);
+    touch-action: none;
+  }
+  .touch-btn[data-pressed] {
+    color: var(--bg);
+    background: var(--tone);
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+  .touch-gesture {
+    grid-column: 1 / -1;
+    grid-row: screen / -1;
+    z-index: 6;
+    touch-action: none;
+  }
+  .immersive .modal-bd {
+    padding: 8px;
+  }
+  .immersive .modal {
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 20px;
+  }
+  .immersive .modal h2 {
+    margin-bottom: 8px;
+    font-size: 16px;
+  }
+  .immersive .modal .final {
+    margin: 8px 0 4px;
+    font-size: 26px;
+  }
+  .immersive .modal .input-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 12px 0 8px;
+  }
+  /* 16px evita el zoom de iOS al enfocar. */
+  .immersive .modal .input-row input {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 16px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .immersive .modal .actions {
+    margin-top: 10px;
+  }
+  @media (orientation: landscape) {
+    .av-player.immersive {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas:
+        "hud"
+        "skin"
+        "screen";
+    }
+    .av-player.immersive[data-touch="buttons"] {
+      grid-template-columns: 184px minmax(0, 1fr) 184px;
+      grid-template-areas:
+        "hud hud hud"
+        "skin skin skin"
+        "padl screen padr";
+    }
+    .immersive .crt-slot {
+      align-items: center;
+    }
+    .immersive .touch-btn {
+      width: 56px;
+    }
+  }
+  /* Pantallas muy estrechas: los 5 botones de CAÍDA necesitan todo el ancho. */
+  @media (max-width: 340px) {
+    .av-player.immersive {
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
   /* fake in-screen game */
   .game-arena {
     position: absolute;

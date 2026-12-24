@@ -18,6 +18,8 @@ export type SerpentinaEngine = {
   resume(): void; // reanuda sin acumular el tiempo pausado
   end(): number; // detiene la partida y devuelve la puntuación
   destroy(): void; // cancela RAF y retira listeners; idempotente
+  press(code: string, repeat?: boolean): void; // tecla equivalente; ignorado en pausa o fuera de partida
+  release(code: string): void; // sin efecto: ninguna tecla se mantiene como estado
   setSkin(skin: SkinId): void; // cambia la paleta y redibuja sin tocar la partida
 };
 const COLS = 20;
@@ -190,14 +192,19 @@ export function createSerpentinaEngine(
       target.isContentEditable
     );
   }
-  function onKeyDown(e: KeyboardEvent) {
-    const turn = KEY_DIRECTIONS[e.code];
-    if (!turn || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (isTypingTarget(e.target) || paused || state !== "playing") return;
-    e.preventDefault();
-    if (e.repeat || queue.length >= MAX_QUEUE) return;
+  // Lógica común a teclado y controles táctiles.
+  function press(code: string, repeat = false) {
+    const turn = KEY_DIRECTIONS[code];
+    if (!turn || paused || state !== "playing") return;
+    if (repeat || queue.length >= MAX_QUEUE) return;
     const last = queue.at(-1) ?? direction;
     if (turn !== last && turn !== OPPOSITE[last]) queue.push(turn);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (!KEY_DIRECTIONS[e.code] || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (isTypingTarget(e.target) || paused || state !== "playing") return;
+    e.preventDefault();
+    press(e.code, e.repeat);
   }
   function addListeners() {
     if (listening) return;
@@ -447,6 +454,8 @@ export function createSerpentinaEngine(
       stopLoop();
       removeListeners();
     },
+    press,
+    release() {},
     // Redibuja el estado actual (reposo, pausa o fin incluidos) con la paleta nueva.
     setSkin(skin) {
       palette = SERPENTINA_SKINS[skin];

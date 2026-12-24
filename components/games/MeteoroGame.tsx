@@ -59,6 +59,8 @@ export default function MeteoroGame({
     () => ({
       start: () => engineRef.current?.start(),
       end: () => engineRef.current?.end() ?? 0,
+      press: (code, repeat) => engineRef.current?.press(code, repeat),
+      release: (code) => engineRef.current?.release(code),
     }),
     [],
   );

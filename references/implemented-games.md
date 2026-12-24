@@ -4,6 +4,17 @@ Juegos reales y jugables de la plataforma: tienen motor propio en canvas, entrad
 
 Datos de Supabase consultados el 18/12/2026.
 
+## Controles táctiles (SPEC 12)
+
+Los 4 juegos reales se juegan en dispositivos táctiles (`pointer: coarse`) con un reproductor inmersivo en vertical y horizontal. Cada entrada declara su esquema en `touch` (`PlayableEntry`); `components/games/TouchControls.tsx` lo dibuja. La partida se pausa sola al girar el dispositivo o al ocultarse la página. El teclado físico sigue funcionando.
+
+| Juego         | Esquema   | Controles                                                                 |
+| ------------- | --------- | ------------------------------------------------------------------------- |
+| METEORO       | `buttons` | izquierda: `←` `→` rotar; derecha: `▲` propulsar, `●` disparar (continuo) |
+| CAÍDA         | `buttons` | izquierda: `←` `→` `↓` (repiten); derecha: `↻` rotar, `⤓` caída           |
+| BLOQUE BUSTER | `drag`    | arrastre relativo del dedo: la paleta recorre lo mismo que el dedo        |
+| SERPENTINA    | `swipe`   | swipe en 4 direcciones; se encadenan giros sin levantar el dedo           |
+
 ## Skins
 
 Regla del proyecto: todo juego real tiene los skins `clasico` (por defecto), `neon` y `retro`, legibles sobre fondo oscuro (ratio ≥ 3:1 en elementos jugables). Sistema en `lib/skins.ts` (`SkinId`, `SKINS`, `DEFAULT_SKIN`, `useSkin()`, elección global en `localStorage` `av_skin`). El juego con skins marca `skins: true` en su `PlayableEntry`, recibe `skin` en `PlayableGameProps` y su motor expone `setSkin(skin)`; `GamePlayer` muestra el selector «TEMA» (barra entre el HUD y el CRT) solo en esos juegos.

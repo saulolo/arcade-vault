@@ -11,6 +11,8 @@ export type CaidaEngine = {
   resume(): void; // reanuda sin acumular el tiempo pausado
   end(): number; // detiene la partida y devuelve la puntuación
   destroy(): void; // cancela RAF y retira listeners; idempotente
+  press(code: string, repeat?: boolean): void; // tecla equivalente; ignorado en pausa o fuera de partida
+  release(code: string): void; // sin efecto: ninguna tecla se mantiene como estado
 };
 const COLS = 10;
 const ROWS = 20;
@@ -264,11 +266,10 @@ export function createCaidaEngine(
       target.isContentEditable
     );
   }
-  function onKeyDown(e: KeyboardEvent) {
-    if (isTypingTarget(e.target) || !GAME_KEYS.has(e.code)) return;
+  // Lógica común a teclado y controles táctiles.
+  function press(code: string, repeat = false) {
     if (paused || state !== "playing") return;
-    e.preventDefault();
-    switch (e.code) {
+    switch (code) {
       case "ArrowLeft":
         tryMove(-1);
         break;
@@ -283,10 +284,16 @@ export function createCaidaEngine(
         tryRotate();
         break;
       case "Space":
-        if (!e.repeat) hardDrop();
+        if (!repeat) hardDrop();
         break;
     }
     emitStats();
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (isTypingTarget(e.target) || !GAME_KEYS.has(e.code)) return;
+    if (paused || state !== "playing") return;
+    e.preventDefault();
+    press(e.code, e.repeat);
   }
   function addListeners() {
     if (listening) return;
@@ -449,5 +456,7 @@ export function createCaidaEngine(
       stopLoop();
       removeListeners();
     },
+    press,
+    release() {},
   };
 }
